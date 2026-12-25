@@ -1,0 +1,8 @@
+{
+  "mode": "pre",
+  "tag": "beta",
+  "initialVersions": {
+    "@tilli.dev/nudge.js": "0.2.0"
+  },
+  "changesets": []
+}

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -960,5 +960,21 @@ describe("README.md", () => {
     expect(outside.length).toBeLessThan(README.length);
     expect(outside).not.toContain("sendByTemplate");
     expect(outside).not.toContain("SendByTemplateInput");
+  });
+});
+
+describe("the beta note", () => {
+  // While the package is in pre-release mode the README says so, and it stops
+  // saying so when the mode is left.
+  const PRE = resolve(ROOT, ".changeset", "pre.json");
+  const inBeta =
+    existsSync(PRE) &&
+    (JSON.parse(readFileSync(PRE, "utf8")) as { mode?: string; tag?: string })
+      .mode === "pre";
+
+  it("is in the README exactly while the package is in pre-release mode", () => {
+    expect(README.includes("> **Beta.**")).toBe(inBeta);
+    expect(README.includes("pnpm add @tilli.dev/nudge.js@beta")).toBe(inBeta);
+    expect(README.includes("pnpm add @tilli.dev/nudge.js\n")).toBe(!inBeta);
   });
 });

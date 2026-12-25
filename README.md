@@ -7,10 +7,14 @@ preferences, uploads the contact file of a batch and launches it, and reads surv
 failure is one typed error that says whether the call is safe to repeat, and tests run against a fake
 transport with no network.
 
+> **Beta.** 1.0.0 is in beta: install it with the `beta` tag. The operations are built from the API's
+> documented behaviour, and not every one has been checked against a live account yet, so a beta can still
+> change in a breaking way. `latest` stays on 0.2.0 until 1.0.0 is stable.
+
 ## Install
 
 ```sh
-pnpm add @tilli.dev/nudge.js
+pnpm add @tilli.dev/nudge.js@beta
 ```
 
 Node 22 or later. The package is ESM only: load it with `import`. It is for servers only, because the API key
