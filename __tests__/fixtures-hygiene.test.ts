@@ -6,11 +6,13 @@ import {
   FIXTURE_SOURCE,
   FIXTURES_DIR,
   type Fixture,
+  findForeignUrls,
   findHygieneViolations,
   findServerReferences,
   loadFixture,
   loadFixtures,
   PERMANENTLY_DERIVED,
+  PLACEHOLDER_TRACE_ID,
   placeholderId,
 } from "./helpers/fixtures.js";
 
@@ -86,6 +88,17 @@ describe("public content", () => {
   it.each(FILES)("%s carries no Authorization value", (file) => {
     expect(findHygieneViolations(read(file)).authorization).toBe(false);
   });
+
+  it.each(FILES)("%s uses only the placeholder trace id", (file) => {
+    expect(findHygieneViolations(read(file)).traceIds).toEqual([]);
+  });
+
+  it.each(FILES.filter((file) => file.startsWith("fixtures/")))(
+    "%s links only to an example or to a standard",
+    (file) => {
+      expect(findForeignUrls(read(file))).toEqual([]);
+    },
+  );
 });
 
 describe("server references", () => {
@@ -187,14 +200,19 @@ describe("findServerReferences", () => {
 });
 
 describe("findHygieneViolations", () => {
-  it("flags a non-placeholder GUID, an address outside example.com, a non-555 number and an Authorization value", () => {
-    const text =
-      '{"id":"0A1B2C3D-0000-4000-8000-000000000001","to":"someone@example.org","phone":"+12025550123","Authorization":"x"}';
+  // A trace id that is not the placeholder, joined from parts so that this file passes its own test.
+  const traceId = ["00", "0a1b2c3d".repeat(4), "0a1b2c3d".repeat(2), "01"].join(
+    "-",
+  );
+
+  it("flags a non-placeholder GUID, an address outside example.com, a non-555 number, an Authorization value and a trace id", () => {
+    const text = `{"id":"0A1B2C3D-0000-4000-8000-000000000001","to":"someone@example.org","phone":"+12025550123","Authorization":"x","traceId":"${traceId}"}`;
     expect(findHygieneViolations(text)).toEqual({
       guids: ["0A1B2C3D-0000-4000-8000-000000000001"],
       emails: ["someone@example.org"],
       phones: ["+12025550123"],
       authorization: true,
+      traceIds: [traceId],
     });
   });
 
@@ -204,13 +222,21 @@ describe("findHygieneViolations", () => {
       to: EMAIL,
       phone: PHONE,
       bare: "15550100002",
+      traceId: PLACEHOLDER_TRACE_ID,
     });
     expect(findHygieneViolations(text)).toEqual({
       guids: [],
       emails: [],
       phones: [],
       authorization: false,
+      traceIds: [],
     });
+  });
+
+  it("never reads the placeholder trace id as a phone number or a GUID", () => {
+    const found = findHygieneViolations(PLACEHOLDER_TRACE_ID);
+    expect(found.phones).toEqual([]);
+    expect(found.guids).toEqual([]);
   });
 
   it("never reads a placeholder GUID's last group as a phone number", () => {
@@ -218,6 +244,28 @@ describe("findHygieneViolations", () => {
     expect(findHygieneViolations(placeholderId(999999999999)).phones).toEqual(
       [],
     );
+  });
+});
+
+describe("findForeignUrls", () => {
+  const foreign = ["https://links", "example", "org/s/AbC123"].join(".");
+
+  it("flags a link that leads to neither an example nor a standard, whole", () => {
+    expect(findForeignUrls(`{"value":"${foreign}"}`)).toEqual([foreign]);
+    expect(findForeignUrls(`Open ${foreign}.`)).toEqual([foreign]);
+    // A host that only ends like the example's is another host.
+    const lookalike = "http://notexample.com/page";
+    expect(findForeignUrls(lookalike)).toEqual([lookalike]);
+  });
+
+  it("accepts a link to an example or to a standard", () => {
+    const text = [
+      "https://example.com/unsubscribe",
+      "https://example.com/link-1",
+      "https://nudge.example.com/api",
+      "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+    ].join(" ");
+    expect(findForeignUrls(text)).toEqual([]);
   });
 });
 
@@ -274,7 +322,7 @@ describe("fixtures", () => {
 
   it("names every fixture <operation>.<case>.json", () => {
     const fixtures = loadFixtures();
-    expect(fixtures).toHaveLength(93);
+    expect(fixtures).toHaveLength(95);
     for (const fixture of fixtures) {
       expect(fixture.name).toMatch(FIXTURE_NAME);
       expect(fixture.operation).toBe(

@@ -36,7 +36,10 @@ export interface ContactImportResult {
 
 export type LaunchInput = NudgeRef & {
   readonly channel: NudgeChannel;
-  /** Omit to launch now. `at` is wall time "YYYY-MM-DDTHH:mm:ss" in `timeZone` (IANA id). */
+  /**
+   * Omit to launch now. `at` is wall time "YYYY-MM-DDTHH:mm:ss" in `timeZone`, an IANA id of the set
+   * Nudge takes: UTC is "Etc/UTC".
+   */
   readonly schedule?: { readonly at: string; readonly timeZone: string };
 };
 

@@ -1,6 +1,29 @@
 {
-  "origin": "derived",
-  "source": "Derived: the answer to a survey query by a name the account has no survey for, HTTP 200 with an empty page, the same as for a survey with no submission in the window",
-  "request": {"method":"POST","path":"v1/Surveys","body":{"surveyName":"Fixture survey unknown"}},
-  "response": {"status":200,"headers":{"content-type":"application/json; charset=utf-8"},"body":{"data":{"pageData":[],"totalCount":0,"errors":0},"code":200,"errCode":0,"errors":[],"hasErrors":false,"errorGuid":null}}
+  "origin": "recorded",
+  "source": "Recorded: the answer of Nudge to this request, by pnpm record-fixtures on 2026-12-25",
+  "request": {
+    "method": "POST",
+    "path": "v1/Surveys",
+    "body": {
+      "surveyName": "Fixture survey unknown"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "data": {
+        "pageData": [],
+        "totalCount": 0,
+        "errors": 0
+      },
+      "code": 200,
+      "errCode": 0,
+      "errors": [],
+      "hasErrors": false,
+      "errorGuid": null
+    }
+  }
 }

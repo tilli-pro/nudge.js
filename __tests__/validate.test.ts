@@ -1429,7 +1429,7 @@ describe("otp.verify", () => {
 });
 
 describe("stats.list", () => {
-  const query: StatsQuery = { channel: "email", timeZone: "UTC" };
+  const query: StatsQuery = { channel: "email", timeZone: "Etc/UTC" };
 
   it("accepts a full query", () => {
     const full: StatsQuery = {
@@ -1544,7 +1544,7 @@ describe("stats.list", () => {
     expect(() =>
       validateStatsQuery({
         channel: "push",
-        timeZone: "UTC",
+        timeZone: "Etc/UTC",
         recipientId: "fixture-recipient",
         nudgeId: 7,
         includeClicks: true,
@@ -1556,7 +1556,7 @@ describe("stats.list", () => {
     ["a blank timeZone", { ...query, timeZone: "  " }],
     ["a missing timeZone", { channel: "email" }],
     ["an unknown channel", { ...query, channel: "fax" }],
-    ["a missing channel", { timeZone: "UTC" }],
+    ["a missing channel", { timeZone: "Etc/UTC" }],
     ["a top of 26 with clicks", { ...query, includeClicks: true, top: 26 }],
     ["a top of 100 with clicks", { ...query, includeClicks: true, top: 100 }],
     ["an includeClicks that is not a boolean", { ...query, includeClicks: 1 }],

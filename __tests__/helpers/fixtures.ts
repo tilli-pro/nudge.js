@@ -167,6 +167,7 @@ export const FIXTURE_OUTCOMES: Readonly<Record<string, FixtureOutcome>> = {
   "otp.verify.wrong-code": OK,
   "preferences.get.found": OK,
   "preferences.get.other-channels": OK,
+  "preferences.history.empty": OK,
   "preferences.history.found": OK,
   "preferences.history.null-type": OK,
   "preferences.link.created": OK,
@@ -238,6 +239,7 @@ export const FIXTURE_OUTCOMES: Readonly<Record<string, FixtureOutcome>> = {
   "stats.details.whatsapp": OK,
   "stats.list.clicks": OK,
   "stats.list.invalid-nudge-id": fails("not-found", 400, 137),
+  "stats.list.invalid-timezone": fails("invalid", 400, 136),
   "stats.list.push": OK,
   "stats.list.window": OK,
   "surveys.list.empty": OK,
@@ -284,23 +286,36 @@ export const HYGIENE_PATTERNS: {
   readonly email: RegExp;
   readonly phone: RegExp;
   readonly authorization: RegExp;
+  readonly traceId: RegExp;
+  readonly url: RegExp;
 } = {
   guid: /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
   placeholderGuid: /^00000000-0000-4000-8000-\d{12}$/,
   email: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
   phone: /(?<![\dA-Za-z])\+?\d{10,15}(?![\dA-Za-z])/g,
   authorization: /authorization["'\x60]?\s*:\s*["'\x60]/i,
+  traceId: /\b[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}\b/gi,
+  url: /https?:\/\/[^\s"'<>\\]*[^\s"'<>\\.,;:!?)\]]/gi,
 };
+
+// The one trace id public content holds, whatever trace an answer came from.
+export const PLACEHOLDER_TRACE_ID: string =
+  "00-00000000000000000000000000000001-0000000000000001-00";
+
+// The hosts a fixture may name: the one reserved for examples, and the one of the standards a problem
+// answer links to.
+const FIXTURE_HOSTS: readonly string[] = ["example.com", "tools.ietf.org"];
 
 export interface HygieneViolations {
   readonly guids: readonly string[];
   readonly emails: readonly string[];
   readonly phones: readonly string[];
   readonly authorization: boolean;
+  readonly traceIds: readonly string[];
 }
 
 export function findHygieneViolations(text: string): HygieneViolations {
-  const { guid, placeholderGuid, email, phone, authorization } =
+  const { guid, placeholderGuid, email, phone, authorization, traceId } =
     HYGIENE_PATTERNS;
   const guids = (text.match(guid) ?? []).filter(
     (match) => !placeholderGuid.test(match),
@@ -311,7 +326,32 @@ export function findHygieneViolations(text: string): HygieneViolations {
   const phones = (text.replace(guid, " ").match(phone) ?? []).filter(
     (match) => !(match.startsWith("+1555") || match.startsWith("1555")),
   );
-  return { guids, emails, phones, authorization: authorization.test(text) };
+  const traceIds = (text.match(traceId) ?? []).filter(
+    (match) => match !== PLACEHOLDER_TRACE_ID,
+  );
+  return {
+    guids,
+    emails,
+    phones,
+    authorization: authorization.test(text),
+    traceIds,
+  };
+}
+
+// The links of a fixture that lead anywhere but to an example or to a standard. A document may link
+// where it likes; a fixture is an answer, and a link in an answer belongs to an account.
+export function findForeignUrls(text: string): readonly string[] {
+  return (text.match(HYGIENE_PATTERNS.url) ?? []).filter((match) => {
+    let host: string;
+    try {
+      host = new URL(match).hostname.toLowerCase();
+    } catch {
+      return true;
+    }
+    return !FIXTURE_HOSTS.some(
+      (known) => host === known || host.endsWith(`.${known}`),
+    );
+  });
 }
 
 // What public content never holds, by shape alone: a path to a source file

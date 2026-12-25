@@ -10,7 +10,10 @@ import {
 
 export interface StatsQuery {
   readonly channel: NudgeChannel;
-  /** IANA id: Nudge reads from/to and writes the times in it. */
+  /**
+   * IANA id: Nudge reads from/to and writes the times in it. Nudge takes a list of ids, not every
+   * one: UTC is "Etc/UTC", and "UTC" rejects as invalid (nudgeErrCode 136).
+   */
   readonly timeZone: string;
   /**
    * Asks for that one log, and goes alone: not blank, and not with
@@ -87,9 +90,17 @@ export interface NotificationDetails {
   readonly email: string | null;
   readonly phone: string | null;
   readonly status: string;
+  /**
+   * The e-mail log of a single send has the key RecipientId, null when the send named no recipient id.
+   * Another log can hold other keys.
+   */
   readonly customFields: Readonly<Record<string, unknown>>;
   readonly paymentUrl: string | null;
-  /** [] when the answer holds null for them. */
+  /**
+   * [] when the answer holds null for them. Beside the tags the send passed, the list holds tags
+   * Nudge fills in itself, the recipient's unsubscribe link among them: handle it as the message
+   * itself. Find a tag by its name.
+   */
   readonly mergeTags: readonly {
     readonly name: string;
     readonly value: string;

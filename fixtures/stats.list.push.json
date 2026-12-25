@@ -1,6 +1,6 @@
 {
   "origin": "derived",
   "source": "Derived: the answer to a query of push logs, one page whose entries carry a device token where the other channels have a number",
-  "request": { "method": "POST", "path": "v1/NotificationStats", "body": { "channel": 3, "ianaTimeZoneId": "UTC" } },
+  "request": { "method": "POST", "path": "v1/NotificationStats", "body": { "channel": 3, "ianaTimeZoneId": "Etc/UTC" } },
   "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "data": { "pageData": [{ "guid": "00000000-0000-4000-8000-000000000001", "recipientId": "fixture-recipient", "toEmail": null, "mobileNumber": "fixture-device-token", "scheduledOn": "2026-10-11T09:30:00", "status": 2, "statusText": "Sent", "failureDescription": null, "nudgeName": "Fixture nudge", "nudgeRunId": null, "clicksCount": 0, "sentOn": "2026-10-11T09:30:02" }], "totalCount": 1, "errors": 0 }, "code": 200, "errCode": 0, "errors": [], "hasErrors": false, "errorGuid": null } }
 }

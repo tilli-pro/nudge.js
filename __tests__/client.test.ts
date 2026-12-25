@@ -246,7 +246,9 @@ describe("createNudgeClient", () => {
     await expect(send(SEND)).resolves.toMatchObject({
       accepted: true,
     });
-    await expect(list({ channel: "email", timeZone: "UTC" })).resolves.toEqual({
+    await expect(
+      list({ channel: "email", timeZone: "Etc/UTC" }),
+    ).resolves.toEqual({
       entries: [],
     });
     await expect(get({ recipientId: "fixture-recipient" })).resolves.toEqual(
@@ -325,7 +327,7 @@ describe("requests", () => {
       "POST",
       "v1/NotificationStats",
       envelope({ pageData: [] }),
-      (c) => c.stats.list({ channel: "sms", timeZone: "UTC" }),
+      (c) => c.stats.list({ channel: "sms", timeZone: "Etc/UTC" }),
     ],
     [
       "stats.details",
@@ -480,7 +482,7 @@ describe("requests", () => {
   it("rejects a stats filter the query cannot take, without a request", async () => {
     const transport = stubTransport();
     const client = createNudgeClient({ apiKey: API_KEY, transport });
-    const base = { timeZone: "UTC" } as const;
+    const base = { timeZone: "Etc/UTC" } as const;
     const queries: StatsQuery[] = [
       { ...base, channel: "sms", email: EMAIL },
       { ...base, channel: "email", phone: "+15550100001" },
@@ -651,7 +653,7 @@ describe("timeout", () => {
       timeoutMs: 250,
     });
     const { outcome, isSettled } = observe(
-      client.stats.list({ channel: "email", timeZone: "UTC" }),
+      client.stats.list({ channel: "email", timeZone: "Etc/UTC" }),
     );
     await vi.advanceTimersByTimeAsync(249);
     expect(isSettled()).toBe(false);
@@ -884,7 +886,10 @@ describe("per-call timeout", () => {
         ["send", client.send(SEND, callOptions)],
         [
           "stats.list",
-          client.stats.list({ channel: "email", timeZone: "UTC" }, callOptions),
+          client.stats.list(
+            { channel: "email", timeZone: "Etc/UTC" },
+            callOptions,
+          ),
         ],
         [
           "stats.details",
@@ -1114,7 +1119,7 @@ describe("failures", () => {
     const client = createNudgeClient({ apiKey: API_KEY, transport });
     transport.request.mockResolvedValueOnce(reply(200, envelope({})));
     const listError = await failure(
-      client.stats.list({ channel: "email", timeZone: "UTC" }),
+      client.stats.list({ channel: "email", timeZone: "Etc/UTC" }),
     );
     expect(listError).toMatchObject({
       code: "server",
@@ -1190,7 +1195,10 @@ describe("failures", () => {
         [() => client.sendDirect(DIRECT), false],
         [() => client.sendMultiChannel(MULTI), false],
         [() => client.otp.verify({ otpSessionId: 1, code: "123456" }), false],
-        [() => client.stats.list({ channel: "email", timeZone: "UTC" }), true],
+        [
+          () => client.stats.list({ channel: "email", timeZone: "Etc/UTC" }),
+          true,
+        ],
       ];
       for (const [call, retryable] of calls) {
         const error = thrown();
@@ -1387,7 +1395,7 @@ describe("retryable", () => {
     const transport = stubTransport();
     const client = createNudgeClient({ apiKey: API_KEY, transport });
     const calls: (() => Promise<unknown>)[] = [
-      () => client.stats.list({ channel: "email", timeZone: "UTC" }),
+      () => client.stats.list({ channel: "email", timeZone: "Etc/UTC" }),
       () =>
         client.stats.details({
           channel: "email",

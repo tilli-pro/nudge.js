@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a read of the preference history of a recipient who has none, an empty list",
+  "request": { "method": "POST", "path": "v1/CustomerPreference/GetHistory", "body": { "recipientId": "fixture-recipient-unchanged", "customFields": [] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": [] }
+}

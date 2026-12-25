@@ -1,6 +1,6 @@
 {
   "origin": "derived",
   "source": "Derived: the answer to a query of e-mail logs that asked for click events, one page with the events of each entry",
-  "request": { "method": "POST", "path": "v1/NotificationStats", "body": { "channel": 0, "ianaTimeZoneId": "UTC", "top": 25, "returnClicks": true } },
+  "request": { "method": "POST", "path": "v1/NotificationStats", "body": { "channel": 0, "ianaTimeZoneId": "Etc/UTC", "top": 25, "returnClicks": true } },
   "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "data": { "pageData": [{ "guid": "00000000-0000-4000-8000-000000000001", "recipientId": "fixture-recipient", "toEmail": "recipient-1@example.com", "mobileNumber": null, "scheduledOn": "2026-10-11T09:30:00", "status": 4, "statusText": "Delivered", "failureDescription": null, "nudgeName": "Fixture nudge", "nudgeRunId": null, "clicksCount": 1, "sentOn": "2026-10-11T09:30:02", "clickEvents": [{ "clickedOn": "2026-10-11T09:35:00", "device": "Mobile", "browser": "Chrome", "platForm": "iOS", "mergeTagName": "PaymentUrl", "shortUrlKey": "abc123" }] }], "totalCount": 1, "errors": 0 }, "code": 200, "errCode": 0, "errors": [], "hasErrors": false, "errorGuid": null } }
 }

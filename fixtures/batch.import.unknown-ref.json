@@ -1,6 +1,44 @@
 {
-  "origin": "derived",
-  "source": "Derived: the answer to an import by an externalRef that names no nudge on the channel, HTTP 400 with error code 139",
-  "request": {"method":"POST","path":"v1/ContactData/Import","form":[{"name":"Channel","value":"0"},{"name":"Delimiter","value":","},{"name":"NudgeExternalRef","value":"fixture-ref-unknown"},{"name":"File","filename":"fixture-contacts.csv","contentType":"text/csv","bytes":62}]},
-  "response": {"status":400,"headers":{"content-type":"application/json; charset=utf-8"},"body":{"data":null,"code":400,"errCode":139,"errors":["Nudge not found for NudgeExternalRef 'fixture-ref-unknown' and channel 'Email'."],"hasErrors":true,"errorGuid":"00000000-0000-4000-8000-000000000001"}}
+  "origin": "recorded",
+  "source": "Recorded: the answer of Nudge to this request, by pnpm record-fixtures on 2026-12-25",
+  "request": {
+    "method": "POST",
+    "path": "v1/ContactData/Import",
+    "form": [
+      {
+        "name": "Channel",
+        "value": "0"
+      },
+      {
+        "name": "Delimiter",
+        "value": ","
+      },
+      {
+        "name": "NudgeExternalRef",
+        "value": "fixture-ref-unknown"
+      },
+      {
+        "name": "File",
+        "filename": "fixture-contacts.csv",
+        "contentType": "text/csv",
+        "bytes": 62
+      }
+    ]
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "data": null,
+      "code": 400,
+      "errCode": 139,
+      "errors": [
+        "Nudge not found for NudgeExternalRef 'fixture-ref-unknown' and channel 'Email'."
+      ],
+      "hasErrors": true,
+      "errorGuid": "00000000-0000-4000-8000-000000000001"
+    }
+  }
 }

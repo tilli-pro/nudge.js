@@ -49,12 +49,12 @@ const envelope = (data: unknown) => ({
 
 describe("statsListRequest", () => {
   it("posts the channel as a number with the time zone", () => {
-    const spec = statsListRequest({ channel: "email", timeZone: "UTC" });
+    const spec = statsListRequest({ channel: "email", timeZone: "Etc/UTC" });
     expect(spec).toEqual({
       operation: "stats.list",
       method: "POST",
       path: "v1/NotificationStats",
-      body: { channel: 0, ianaTimeZoneId: "UTC" },
+      body: { channel: 0, ianaTimeZoneId: "Etc/UTC" },
     });
     expect(Object.keys(spec).sort()).toEqual([
       "body",
@@ -62,20 +62,21 @@ describe("statsListRequest", () => {
       "operation",
       "path",
     ]);
-    expect(Object.keys(bodyOf({ channel: "email", timeZone: "UTC" }))).toEqual([
-      "channel",
-      "ianaTimeZoneId",
-    ]);
-    expect(bodyOf({ channel: "sms", timeZone: "UTC" })).toEqual({
+    expect(
+      Object.keys(bodyOf({ channel: "email", timeZone: "Etc/UTC" })),
+    ).toEqual(["channel", "ianaTimeZoneId"]);
+    expect(bodyOf({ channel: "sms", timeZone: "Etc/UTC" })).toEqual({
       channel: 1,
-      ianaTimeZoneId: "UTC",
+      ianaTimeZoneId: "Etc/UTC",
     });
   });
 
   it("sends each of the five channels as Nudge's number", () => {
     const channels = ["email", "sms", "whatsapp", "push", "ivr"] as const;
     expect(
-      channels.map((channel) => bodyOf({ channel, timeZone: "UTC" }).channel),
+      channels.map(
+        (channel) => bodyOf({ channel, timeZone: "Etc/UTC" }).channel,
+      ),
     ).toEqual([0, 1, 2, 3, 4]);
   });
 
@@ -109,7 +110,7 @@ describe("statsListRequest", () => {
     ]);
     const zeros = bodyOf({
       channel: "email",
-      timeZone: "UTC",
+      timeZone: "Etc/UTC",
       skip: 0,
       status: 0,
     });
@@ -124,7 +125,7 @@ describe("statsListRequest", () => {
   it("sends the phone as digits only", () => {
     const body = bodyOf({
       channel: "sms",
-      timeZone: "UTC",
+      timeZone: "Etc/UTC",
       phone: "+1 (555) 010-0001",
     });
     expect(body.mobileNumber).toBe("15550100001");
@@ -134,7 +135,7 @@ describe("statsListRequest", () => {
   it("sends from and to unchanged as fromTime and toTime", () => {
     const body = bodyOf({
       channel: "email",
-      timeZone: "UTC",
+      timeZone: "Etc/UTC",
       from: "2026-10-11T08:15:30",
       to: "2026-10-11T00:00:00",
     });
@@ -143,7 +144,7 @@ describe("statsListRequest", () => {
   });
 
   it("asks for clicks only when includeClicks is true, and never says false", () => {
-    const query: StatsQuery = { channel: "email", timeZone: "UTC" };
+    const query: StatsQuery = { channel: "email", timeZone: "Etc/UTC" };
     expect(bodyOf({ ...query, includeClicks: true }).returnClicks).toBe(true);
     expect(bodyOf(query)).not.toHaveProperty("returnClicks");
     expect(bodyOf({ ...query, includeClicks: false })).not.toHaveProperty(
@@ -155,8 +156,8 @@ describe("statsListRequest", () => {
   });
 
   it("filters by the nudge's id", () => {
-    const body = bodyOf({ channel: "ivr", timeZone: "UTC", nudgeId: 7 });
-    expect(body).toEqual({ channel: 4, ianaTimeZoneId: "UTC", nudgeId: 7 });
+    const body = bodyOf({ channel: "ivr", timeZone: "Etc/UTC", nudgeId: 7 });
+    expect(body).toEqual({ channel: 4, ianaTimeZoneId: "Etc/UTC", nudgeId: 7 });
   });
 });
 
@@ -401,7 +402,7 @@ describe("readLogPage", () => {
 describe("the channels each stats call takes", () => {
   it("lists push, and has no details or body for it", () => {
     const id = placeholderId(1);
-    const listed: StatsQuery = { channel: "push", timeZone: "UTC" };
+    const listed: StatsQuery = { channel: "push", timeZone: "Etc/UTC" };
     const detailed: StatsDetailsInput = {
       channel: "ivr",
       notificationLogId: id,

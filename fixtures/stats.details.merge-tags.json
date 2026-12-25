@@ -1,6 +1,53 @@
 {
-  "origin": "derived",
-  "source": "Derived: the answer to a read of the details of an e-mail log, with its merge tags",
-  "request": { "method": "GET", "path": "v1/NotificationStats/GetNotificationDetails", "query": { "channel": "Email", "notificationLogId": "00000000-0000-4000-8000-000000000001" } },
-  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "data": { "id": "00000000-0000-4000-8000-000000000001", "recipientId": "fixture-recipient", "email": "recipient-1@example.com", "phoneNumber": null, "status": "Delivered", "paymentUrl": null, "customFields": {}, "mergeTags": [{ "name": "fixtureTag", "value": "fixture value", "isServiceTag": false }] }, "code": 200, "errCode": 0, "errors": [], "hasErrors": false, "errorGuid": null } }
+  "origin": "recorded",
+  "source": "Recorded: the answer of Nudge to this request, by pnpm record-fixtures on 2026-12-25",
+  "request": {
+    "method": "GET",
+    "path": "v1/NotificationStats/GetNotificationDetails",
+    "query": {
+      "channel": "Email",
+      "notificationLogId": "00000000-0000-4000-8000-000000000001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "recipientId": null,
+        "email": "recipient-1@example.com",
+        "phoneNumber": null,
+        "status": "Sent",
+        "paymentUrl": null,
+        "customFields": {
+          "RecipientId": null
+        },
+        "mergeTags": [
+          {
+            "name": "fixtureTag",
+            "value": "fixture value",
+            "isServiceTag": false
+          },
+          {
+            "name": "EmailAddress",
+            "value": "recipient-1@example.com",
+            "isServiceTag": false
+          },
+          {
+            "name": "Unsubscribe",
+            "value": "https://example.com/link-1",
+            "isServiceTag": false
+          }
+        ]
+      },
+      "code": 200,
+      "errCode": 0,
+      "errors": [],
+      "hasErrors": false,
+      "errorGuid": null
+    }
+  }
 }

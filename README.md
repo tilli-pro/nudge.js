@@ -54,7 +54,7 @@ Options are checked when the client is created: a bad option throws a `NudgeErro
 Every method takes an optional `{ signal, timeoutMs }` as its last argument:
 
 ```typescript
-await nudge.stats.list({ channel: "email", timeZone: "UTC" }, { timeoutMs: 30_000 });
+await nudge.stats.list({ channel: "email", timeZone: "Etc/UTC" }, { timeoutMs: 30_000 });
 ```
 
 - Aborting `signal` rejects the call with the signal's own reason, untouched.
@@ -434,6 +434,10 @@ for (const entry of page.entries) {
 - `from` and `to` are wall time in `timeZone` (an IANA name), written `YYYY-MM-DDTHH:mm:ss`. Do not pass
   `toISOString()`: it carries a `Z` and milliseconds and no zone. The times in the entries are wall time in
   the same zone.
+- Nudge takes a list of IANA names for `timeZone`, not every one: a name outside the list rejects as
+  `invalid` (`nudgeErrCode` 136), even when it is a valid IANA name. UTC is written `Etc/UTC`: the name
+  `UTC` rejects. The SDK sends the name as given and checks only that it is filled, so try the zone you
+  mean to use before you rely on it.
 - Nudge returns the logs scheduled in `[from, to + 24 hours)`: it adds a day after `to`. The SDK sends `to`
   unchanged and does not compensate, so filter the entries if you need a hard end. Without `from` the window
   starts 7 days ago; without `to` it ends 24 hours from now.
@@ -469,6 +473,15 @@ const details = await nudge.stats.details({
 
 `mergeTags` of the details is `[]` when Nudge sends `null`: for some older logs, and for every WhatsApp and
 IVR log. `channel` is `"email"`, `"sms"`, `"whatsapp"` or `"ivr"`; Nudge has no details for a push log.
+
+- `mergeTags` holds the values the message was built from: the tags the send passed, and tags Nudge fills
+  in itself, such as `EmailAddress` and `Unsubscribe` on an e-mail. Find a tag by its `name`: for a single
+  e-mail send, `isServiceTag` is `false` on the tags of both kinds.
+- The value of `Unsubscribe` is the recipient's own unsubscribe link. Treat `mergeTags` as you treat the
+  message itself, and keep the list out of your logs.
+- `customFields` of the e-mail log of a single send has the key `RecipientId`, with `null` when the send
+  named no recipient id. The log of another kind of send can hold other keys, among them `documents`, a
+  list of such records, so check for a key before you read it.
 
 ```typescript
 const { content } = await nudge.stats.body({
@@ -622,7 +635,8 @@ each.
 
 - It names its nudge by `externalRef` or by `nudgeId`, exactly one of the two.
 - Without `schedule` the nudge runs now. `schedule` is `{ at, timeZone }`, both or neither: `at` is wall time
-  in `timeZone`, written `2027-01-05T09:00:00`, and `timeZone` is an IANA id in its usual casing. A time in
+  in `timeZone`, written `2027-01-05T09:00:00`, and `timeZone` is an IANA id in its usual casing, one of the names
+  `stats.list` takes: UTC is `Etc/UTC`, and a name Nudge does not take rejects as `invalid`. A time in
   the past rejects as `invalid`. Choose a time that exists in the zone: one that its clocks skip rejects
   as `server`, and repeating the call does not help.
 - Do not launch a nudge that is already scheduled or running, and import its file before you launch it.

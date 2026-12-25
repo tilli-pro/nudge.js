@@ -424,6 +424,8 @@ const CALLS: Record<string, (client: NudgeClient) => Promise<unknown>> = {
   "send.sms-number-refused": (client) =>
     client.send(smsSend({ to: { phone: "+1555" } })),
   "stats.list.window": (client) => listWindow(client, "stats.list.window"),
+  "stats.list.invalid-timezone": (client) =>
+    listWindow(client, "stats.list.invalid-timezone"),
   "stats.details.null-merge-tags": details,
   "stats.details.merge-tags": details,
   "stats.details.unknown-id": details,
@@ -436,14 +438,14 @@ const CALLS: Record<string, (client: NudgeClient) => Promise<unknown>> = {
   "stats.list.clicks": (client) =>
     client.stats.list({
       channel: "email",
-      timeZone: "UTC",
+      timeZone: "Etc/UTC",
       top: 25,
       includeClicks: true,
     }),
   "stats.list.push": (client) =>
-    client.stats.list({ channel: "push", timeZone: "UTC" }),
+    client.stats.list({ channel: "push", timeZone: "Etc/UTC" }),
   "stats.list.invalid-nudge-id": (client) =>
-    client.stats.list({ channel: "email", timeZone: "UTC", nudgeId: 7 }),
+    client.stats.list({ channel: "email", timeZone: "Etc/UTC", nudgeId: 7 }),
   "stats.body.email": emailBody,
   "stats.body.empty": emailBody,
   "stats.body.exception": emailBody,
@@ -452,6 +454,8 @@ const CALLS: Record<string, (client: NudgeClient) => Promise<unknown>> = {
   "preferences.get.found": (client) => client.preferences.get(lookup),
   "preferences.get.other-channels": (client) => client.preferences.get(lookup),
   "preferences.history.found": (client) => client.preferences.history(lookup),
+  "preferences.history.empty": (client) =>
+    client.preferences.history({ recipientId: "fixture-recipient-unchanged" }),
   "preferences.history.null-type": (client) =>
     client.preferences.history(lookup),
   "preferences.link.created": (client) =>
@@ -714,6 +718,47 @@ describe("every fixture", () => {
       readField(JSON.parse(String(sentCall(fetchStub).init.body)), "toTime"),
     ).toBe(to);
     expect(page.entries.some((entry) => entry.scheduledOn > to)).toBe(true);
+  });
+
+  it("stats.list rejects the zone UTC as invalid, with Nudge's code and text", async () => {
+    const fixture = loadFixture("stats.list.invalid-timezone");
+    const client = createNudgeClient({
+      apiKey: API_KEY,
+      baseUrl: BASE_URL,
+      fetch: replay(fixture),
+    });
+    const error = await failure(
+      client.stats.list({ channel: "email", timeZone: "UTC" }),
+    );
+    expect(error).toMatchObject({
+      code: "invalid",
+      status: 400,
+      nudgeErrCode: 136,
+      serverMessage: "Invalid Iana time zone id: UTC",
+      retryable: false,
+    });
+  });
+
+  it("stats.details returns the tags Nudge filled in beside the send's, none marked as its own", async () => {
+    const fixture = loadFixture("stats.details.merge-tags");
+    expect(fixture.origin).toBe("recorded");
+    const client = createNudgeClient({
+      apiKey: API_KEY,
+      baseUrl: BASE_URL,
+      fetch: replay(fixture),
+    });
+    const read = await details(client);
+    expect(read.mergeTags).toEqual([
+      { name: "fixtureTag", value: "fixture value", isServiceTag: false },
+      { name: "EmailAddress", value: EMAIL, isServiceTag: false },
+      {
+        name: "Unsubscribe",
+        value: "https://example.com/link-1",
+        isServiceTag: false,
+      },
+    ]);
+    expect(read.customFields).toEqual({ RecipientId: null });
+    expect(read.recipientId).toBeNull();
   });
 
   it.each(TRANSPORT_ONLY)(

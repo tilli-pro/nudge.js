@@ -1226,7 +1226,7 @@ describe("createFakeTransport", () => {
       const { fake, client } = setup();
 
       const error = await failure(
-        client.stats.list({ channel: "email", timeZone: "UTC" }),
+        client.stats.list({ channel: "email", timeZone: "Etc/UTC" }),
       );
 
       expectFailure(error, "invalid", 400, "stats.list");

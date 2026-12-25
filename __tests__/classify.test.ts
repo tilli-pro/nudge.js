@@ -657,13 +657,22 @@ describe("Nudge's code and texts", () => {
           type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
           title: "One or more validation errors occurred.",
           status: 400,
-          errors: { request: ["The request field is required."] },
+          errors: {
+            "$.channel": [
+              "The JSON value could not be converted to the type of the field. Path: $.channel.",
+            ],
+          },
+          traceId: "00-00000000000000000000000000000001-0000000000000001-00",
         },
         { "content-type": "application/problem+json; charset=utf-8" },
       ),
     );
     expect(problem.code).toBe("invalid");
     expect(problem.nudgeErrCode).toBeNull();
+    // The text is the title: what a field's entry says is not written for a caller.
+    expect(problem.serverMessage).toBe(
+      "One or more validation errors occurred.",
+    );
   });
 
   it("reads PascalCase and camelCase alike", () => {
@@ -2579,7 +2588,7 @@ describe("preferences.link", () => {
 describe("every fixture", () => {
   it("has an expected outcome, and every outcome a fixture", () => {
     const names = loadFixtures().map((fixture) => fixture.name);
-    expect(names).toHaveLength(93);
+    expect(names).toHaveLength(95);
     expect(names).toEqual(Object.keys(FIXTURE_OUTCOMES).sort());
   });
 

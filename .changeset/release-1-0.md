@@ -20,7 +20,8 @@ New operations:
   resolves: `{ verified: true }`, or `{ verified: false, reason, attemptsLeft }`.
 - `client.stats.list` reads all five channels, filters by `nudgeId` (not beside a `notificationLogId`),
   and returns click events with `includeClicks`. `client.stats.details` reads WhatsApp and IVR logs as well. `client.stats.body` reads
-  the HTML or the text that was sent.
+  the HTML or the text that was sent. `timeZone` is one of the IANA names Nudge takes: UTC is written
+  `Etc/UTC`, and the name `UTC` rejects as `invalid` (`nudgeErrCode` 136).
 - `client.preferences.update` takes the flags `whatsapp` and `ivr`. `client.preferences.createLink`
   resolves `{ url }`, a link to the recipient's preference page. Its `categories` holds at least one
   category when given: an empty list is refused as `invalid`, and leaving it out asks for every category.
