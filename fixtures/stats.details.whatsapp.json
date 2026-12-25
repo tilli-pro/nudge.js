@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a read of the details of a WhatsApp log, with null for its merge tags",
+  "request": { "method": "GET", "path": "v1/NotificationStats/GetNotificationDetails", "query": { "channel": "WhatsApp", "notificationLogId": "00000000-0000-4000-8000-000000000001" } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "data": { "id": "00000000-0000-4000-8000-000000000001", "recipientId": "fixture-recipient", "email": null, "phoneNumber": "15550100001", "status": "Delivered", "paymentUrl": null, "customFields": { "RecipientId": "fixture-recipient" }, "mergeTags": null }, "code": 200, "errCode": 0, "errors": [], "hasErrors": false, "errorGuid": null } }
+}

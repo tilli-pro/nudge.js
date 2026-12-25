@@ -3,14 +3,26 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { importRequest, launchRequest } from "../src/batch.js";
 import { createHttpTransport } from "../src/http-transport.js";
+import {
+  otpSendRequest,
+  otpVerifyRequest,
+  readOtpSendResult,
+} from "../src/otp.js";
 import {
   preferenceLookupRequest,
   preferenceUpdateRequest,
 } from "../src/preferences.js";
-import { readSendResult, sendRequest } from "../src/send.js";
-import { statsDetailsRequest, statsListRequest } from "../src/stats.js";
+import { multiSendRequest, readSendResult, sendRequest } from "../src/send.js";
+import {
+  statsBodyRequest,
+  statsDetailsRequest,
+  statsListRequest,
+} from "../src/stats.js";
+import { surveyListRequest } from "../src/surveys.js";
 import type {
+  NudgeFormPart,
   NudgeRequestSpec,
   NudgeResponse,
   NudgeTransport,
@@ -22,11 +34,16 @@ export interface ScrubContext {
   readonly preference: string;
   readonly email: string;
   readonly phone: string;
+  /** The ref of the nudge whose template holds %OTP%, when the OTP steps are recorded. */
+  readonly otpRef?: string;
+  /** The address that is unsubscribed from the nudge, when that step is recorded. */
+  readonly unsubscribedEmail?: string;
 }
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const PHONE_SCRUB = /(?<![\dA-Za-z-])\+?\d{7,15}(?![\dA-Za-z-])/g;
+// The second lookbehind keeps the fraction of a time of day (10:01:00.1234567) from reading as a number.
+const PHONE_SCRUB = /(?<![\dA-Za-z-])(?<!:\d{2}\.)\+?\d{7,15}(?![\dA-Za-z-])/g;
 const PHONE_GUARD = /(?<![\dA-Za-z])\+?\d{10,15}(?![\dA-Za-z])/g;
 const PLACEHOLDER_GUID = /^00000000-0000-4000-8000-\d{12}$/;
 const NON_DIGITS = /\D/g;
@@ -36,6 +53,70 @@ const DERIVED_CATEGORIES: readonly string[] = [
   "Fixture category",
   "fixture-unknown-category",
 ];
+// The session id every OTP fixture carries. A real one is a small number the other rules leave alone.
+const FIXTURE_OTP_SESSION = 12345;
+// A code no session of the recorder holds, short of a one in a million chance.
+const WRONG_CODE = "012345";
+// The file of the import step, which names a ref that has no nudge and is refused.
+const IMPORT_FILE =
+  "EmailAddress,fixtureTag\nrecipient-1@example.com,fixture value\n";
+
+/**
+ * Every fixture the recorder can write, in the order it asks. A fixture that is not here is permanently
+ * derived: its answer needs a state the recorder cannot bring about, or holds something that must not be
+ * published.
+ */
+export const RECORDABLE: readonly string[] = [
+  "send.accepted",
+  "send.replay",
+  "send.unknown-ref",
+  "send.missing-merge-tag",
+  "send.duplicate-tag",
+  "send.link-tag-refused",
+  "send.unauthorized-key",
+  "send.problem-details",
+  "send.sms-accepted",
+  "send.sms-number-refused",
+  "stats.list.window",
+  "stats.details.merge-tags",
+  "stats.details.unknown-id",
+  "preferences.update.accepted",
+  "preferences.get.found",
+  "preferences.history.found",
+  "preferences.update.refused",
+  "stats.body.invalid-logid",
+  "surveys.list.empty",
+  "batch.import.unknown-ref",
+  "batch.launch.unknown-ref",
+  "send.multi.none-failed",
+  "send.multi.all-accepted",
+  "otp.send.accepted",
+  "otp.verify.wrong-code",
+  "send.all-unsubscribed",
+];
+
+/** The steps that run only when their variable is set: each needs a record the account may not have. */
+export const OPTIONAL_RECORDINGS: {
+  readonly NUDGE_FIXTURE_OTP_REF: readonly string[];
+  readonly NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: readonly string[];
+} = {
+  NUDGE_FIXTURE_OTP_REF: ["otp.send.accepted", "otp.verify.wrong-code"],
+  NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: ["send.all-unsubscribed"],
+};
+
+/** The fixtures a run leaves as they are, by the variable that would record them. */
+export function skippedRecordings(
+  env: Pick<RecorderEnv, "otpRef" | "unsubscribedEmail">,
+): readonly (readonly [string, readonly string[]])[] {
+  const set: Record<keyof typeof OPTIONAL_RECORDINGS, boolean> = {
+    NUDGE_FIXTURE_OTP_REF: (env.otpRef ?? "") !== "",
+    NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: (env.unsubscribedEmail ?? "") !== "",
+  };
+  return Object.entries(OPTIONAL_RECORDINGS).filter(
+    ([variable]) => !set[variable as keyof typeof OPTIONAL_RECORDINGS],
+  );
+}
+
 const VARIABLES = [
   "NUDGE_API_KEY",
   "NUDGE_BASE_URL",
@@ -52,21 +133,36 @@ interface Counters {
   readonly categories: Map<string, number>;
 }
 
-interface RecorderEnv {
+export interface RecorderEnv {
   readonly apiKey: string;
   readonly baseUrl: string;
   readonly email: string;
   readonly phone: string;
   readonly ref: string;
   readonly preference: string;
+  /** NUDGE_FIXTURE_OTP_REF: a nudge on SMS whose template holds %OTP% and the fixture tag. */
+  readonly otpRef?: string;
+  /** NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: an address unsubscribed from the e-mail nudge of the ref. */
+  readonly unsubscribedEmail?: string;
 }
 
-interface Exchange {
+// A file part is recorded by its length: the content never enters a fixture.
+type ExchangeFormPart =
+  | { readonly name: string; readonly value: string }
+  | {
+      readonly name: string;
+      readonly filename: string;
+      readonly contentType: string;
+      readonly bytes: number;
+    };
+
+export interface Exchange {
   readonly request: {
-    readonly method: string;
+    readonly method: NudgeRequestSpec["method"];
     readonly path: string;
     readonly query?: Readonly<Record<string, string>>;
     readonly body?: unknown;
+    readonly form?: readonly ExchangeFormPart[];
   };
   readonly response: {
     readonly status: number;
@@ -75,7 +171,7 @@ interface Exchange {
   };
 }
 
-interface Planned {
+export interface Planned {
   readonly name: string;
   readonly key: "main" | "invalid";
   build(recorded: ReadonlyMap<string, Exchange>): NudgeRequestSpec;
@@ -104,8 +200,12 @@ function rewrite(
   if (context.apiKey !== "") {
     result = result.replaceAll(context.apiKey, "<api-key>");
   }
-  if (context.ref !== "") {
-    result = result.replaceAll(context.ref, "fixture-ref");
+  // The longer ref first: one of the two can hold the other.
+  const refs = [context.ref, context.otpRef ?? ""]
+    .filter((ref) => ref !== "")
+    .sort((a, b) => b.length - a.length);
+  for (const ref of refs) {
+    result = result.replaceAll(ref, "fixture-ref");
   }
   if (context.preference !== "") {
     result = result.replaceAll(context.preference, "Fixture category");
@@ -148,6 +248,14 @@ function walk(
       entries.push([key, 0]);
       continue;
     }
+    if (
+      lower === "otpsessionid" &&
+      typeof rawValue === "number" &&
+      rawValue > 0
+    ) {
+      entries.push([key, FIXTURE_OTP_SESSION]);
+      continue;
+    }
     const walked = walk(rawValue, context, counters);
     if (
       lower === "preferencetype" &&
@@ -186,6 +294,11 @@ export function assertScrubbed(text: string, context: ScrubContext): void {
       context.email !== "" && lower.includes(context.email.toLowerCase()),
     ],
     [
+      "the unsubscribed address",
+      (context.unsubscribedEmail ?? "") !== "" &&
+        lower.includes((context.unsubscribedEmail ?? "").toLowerCase()),
+    ],
+    [
       "the fixture number",
       context.phone !== "" &&
         (text.includes(context.phone) ||
@@ -215,7 +328,7 @@ export function assertScrubbed(text: string, context: ScrubContext): void {
   }
 }
 
-function readEnv(env: NodeJS.ProcessEnv): RecorderEnv {
+export function readEnv(env: NodeJS.ProcessEnv): RecorderEnv {
   const missing = VARIABLES.filter((name) => (env[name] ?? "") === "");
   if (missing.length > 0) {
     throw new Error(`record-fixtures: set ${missing.join(", ")}`);
@@ -228,16 +341,28 @@ function readEnv(env: NodeJS.ProcessEnv): RecorderEnv {
     phone: read("NUDGE_FIXTURE_PHONE"),
     ref: read("NUDGE_FIXTURE_REF"),
     preference: read("NUDGE_FIXTURE_PREFERENCE"),
+    otpRef: env.NUDGE_FIXTURE_OTP_REF ?? "",
+    unsubscribedEmail: env.NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL ?? "",
   };
 }
 
-function plan(env: RecorderEnv, today: string): readonly Planned[] {
+export function recordingPlan(
+  env: RecorderEnv,
+  today: string,
+): readonly Planned[] {
   const k1 = randomUUID();
   const k2 = randomUUID();
+  const k3 = randomUUID();
+  const otpRef = env.otpRef ?? "";
+  const unsubscribedEmail = env.unsubscribedEmail ?? "";
   const unknownId = randomUUID();
   const mergeTags = { fixtureTag: "fixture value" };
   const send = (
-    over: Partial<Parameters<typeof sendRequest>[0]> = {},
+    over: {
+      readonly externalRef?: string;
+      readonly mergeTags?: Readonly<Record<string, string>>;
+      readonly idempotencyKey?: string;
+    } = {},
   ): NudgeRequestSpec =>
     sendRequest({
       externalRef: env.ref,
@@ -261,13 +386,11 @@ function plan(env: RecorderEnv, today: string): readonly Planned[] {
       ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
     });
   const accepted = (recorded: ReadonlyMap<string, Exchange>): string => {
-    const id = readSendResult(
-      recorded.get("send.accepted")?.response.body,
-    ).notificationLogId;
-    if (id === null) {
+    const result = readSendResult(recorded.get("send.accepted")?.response.body);
+    if (result === undefined) {
       throw new Error("record-fixtures: send.accepted returned no log id");
     }
-    return id;
+    return result.notificationLogId;
   };
   const update = (preferenceType: string): NudgeRequestSpec =>
     preferenceUpdateRequest({
@@ -281,6 +404,69 @@ function plan(env: RecorderEnv, today: string): readonly Planned[] {
     key: "main",
     build: () => spec,
   });
+  const multi = (externalRef: string, idempotencyKey?: string) =>
+    multiSendRequest({
+      externalRef,
+      channels: ["email", "sms"],
+      to: { email: env.email, phone: env.phone },
+      mergeTags,
+      ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+    });
+  const session = (recorded: ReadonlyMap<string, Exchange>): number => {
+    const result = readOtpSendResult(
+      recorded.get("otp.send.accepted")?.response.body,
+    );
+    if (result === undefined) {
+      throw new Error("record-fixtures: otp.send.accepted returned no session");
+    }
+    return result.otpSessionId;
+  };
+  // One code is sent by SMS, and one wrong guess is spent on its session.
+  const otp: readonly Planned[] =
+    otpRef === ""
+      ? []
+      : [
+          fixed(
+            "otp.send.accepted",
+            otpSendRequest({
+              externalRef: otpRef,
+              channel: "sms",
+              to: { phone: env.phone },
+              mergeTags,
+              expirySeconds: 60,
+              length: 6,
+            }),
+          ),
+          {
+            name: "otp.verify.wrong-code",
+            key: "main",
+            build: (recorded) => {
+              const spec = otpVerifyRequest({
+                otpSessionId: session(recorded),
+                code: WRONG_CODE,
+              });
+              if (spec === undefined) {
+                throw new Error("record-fixtures: the wrong code is no code");
+              }
+              return spec;
+            },
+          },
+        ];
+  // Nudge answers HTTP 200 for a recipient its rules stop, and keeps a log.
+  const unsubscribed: readonly Planned[] =
+    unsubscribedEmail === ""
+      ? []
+      : [
+          fixed(
+            "send.all-unsubscribed",
+            sendRequest({
+              externalRef: env.ref,
+              channel: "email",
+              to: { email: unsubscribedEmail },
+              mergeTags,
+            }),
+          ),
+        ];
   return [
     fixed("send.accepted", send({ idempotencyKey: k1 })),
     fixed("send.replay", send({ idempotencyKey: k1 })),
@@ -353,10 +539,47 @@ function plan(env: RecorderEnv, today: string): readonly Planned[] {
       preferenceLookupRequest("preferences.history", lookup),
     ),
     fixed("preferences.update.refused", update("fixture-unknown-category")),
+    fixed(
+      "stats.body.invalid-logid",
+      statsBodyRequest({ channel: "sms", notificationLogId: unknownId }),
+    ),
+    fixed(
+      "surveys.list.empty",
+      surveyListRequest({ surveyName: "Fixture survey unknown" }),
+    ),
+    fixed(
+      "batch.import.unknown-ref",
+      importRequest({
+        channel: "email",
+        externalRef: `${env.ref}-unknown`,
+        fileName: "fixture-contacts.csv",
+        content: IMPORT_FILE,
+      }),
+    ),
+    fixed(
+      "batch.launch.unknown-ref",
+      launchRequest({ channel: "email", externalRef: `${env.ref}-unknown` }),
+    ),
+    fixed("send.multi.none-failed", multi(`${env.ref}-unknown`)),
+    fixed("send.multi.all-accepted", multi(env.ref, k3)),
+    ...otp,
+    ...unsubscribed,
   ];
 }
 
-function toExchange(
+function toExchangeForm(part: NudgeFormPart): ExchangeFormPart {
+  if (!("content" in part)) {
+    return { name: part.name, value: part.value };
+  }
+  return {
+    name: part.name,
+    filename: part.filename,
+    contentType: part.contentType,
+    bytes: part.content.byteLength,
+  };
+}
+
+export function toExchange(
   request: NudgeRequestSpec,
   response: NudgeResponse,
 ): Exchange {
@@ -375,6 +598,9 @@ function toExchange(
       path: request.path,
       ...(request.query === undefined ? {} : { query: request.query }),
       ...(request.body === undefined ? {} : { body: request.body }),
+      ...(request.form === undefined
+        ? {}
+        : { form: request.form.map(toExchangeForm) }),
     },
     response: { status: response.status, headers, body: response.body },
   };
@@ -392,7 +618,7 @@ async function recordAll(
     }),
   };
   const recorded = new Map<string, Exchange>();
-  for (const planned of plan(env, today)) {
+  for (const planned of recordingPlan(env, today)) {
     if (recorded.size > 0) {
       // biome-ignore lint/performance/noAwaitInLoops: one request at a time, paced, because Nudge limits send per account
       await sleep(PAUSE_MS);
@@ -417,17 +643,32 @@ async function recordAll(
   return recorded;
 }
 
-async function main(): Promise<void> {
-  const env = readEnv(process.env);
-  const today = new Date().toISOString().slice(0, 10);
-  const recorded = await recordAll(env, today);
-  const context: ScrubContext = {
+/** Everything of the run that must not reach a fixture. */
+export function scrubContextOf(env: RecorderEnv): ScrubContext {
+  return {
     apiKey: env.apiKey,
     ref: env.ref,
     preference: env.preference,
     email: env.email,
     phone: env.phone,
+    otpRef: env.otpRef ?? "",
+    unsubscribedEmail: env.unsubscribedEmail ?? "",
   };
+}
+
+/**
+ * The source of a recorded fixture: what it shows from the caller's side, and
+ * the day it was recorded. It names nothing of Nudge's own.
+ */
+export function recordedSource(today: string): string {
+  return `Recorded: the answer of Nudge to this request, by pnpm record-fixtures on ${today}`;
+}
+
+async function main(): Promise<void> {
+  const env = readEnv(process.env);
+  const today = new Date().toISOString().slice(0, 10);
+  const recorded = await recordAll(env, today);
+  const context = scrubContextOf(env);
   const files: { name: string; text: string; status: number }[] = [];
   for (const [name, exchange] of recorded) {
     const { request, response } = scrubFixture(
@@ -437,7 +678,7 @@ async function main(): Promise<void> {
     const text = `${JSON.stringify(
       {
         origin: "recorded",
-        source: `pnpm record-fixtures, ${today}`,
+        source: recordedSource(today),
         request,
         response,
       },
@@ -455,6 +696,9 @@ async function main(): Promise<void> {
   }
   for (const file of files) {
     process.stdout.write(`recorded ${file.name} (HTTP ${file.status})\n`);
+  }
+  for (const [variable, names] of skippedRecordings(env)) {
+    process.stdout.write(`skipped ${names.join(", ")}: set ${variable}\n`);
   }
 }
 

@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a send by a channel list without an externalRef, HTTP 400 with error code 139",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "multiChannel": [0, 1], "toEmailAddress": "recipient-1@example.com", "toPhoneNumber": "+15550100001", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 400, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 400, "ErrCode": 139, "Error": "NudgeExternalRef is required when MultiChannel is specified." } }
+}

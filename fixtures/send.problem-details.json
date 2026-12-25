@@ -1,6 +1,6 @@
 {
   "origin": "derived",
-  "source": "Derived: written from the documented behaviour of the public API",
+  "source": "Derived: the answer to a body Nudge cannot read, here a channel that is not one, HTTP 400 with problem details in place of the envelope",
   "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "channel": "email", "toEmailAddress": "recipient-1@example.com", "mergeTags": [] } },
-  "response": { "status": 400, "headers": { "content-type": "application/problem+json; charset=utf-8" }, "body": { "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1", "title": "One or more validation errors occurred.", "status": 400, "errors": { "requestV2": ["The requestV2 field is required."], "$.channel": ["The JSON value could not be converted to the type of the field. Path: $.channel."] } } }
+  "response": { "status": 400, "headers": { "content-type": "application/problem+json; charset=utf-8" }, "body": { "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1", "title": "One or more validation errors occurred.", "status": 400, "errors": { "request": ["The request field is required."], "$.channel": ["The JSON value could not be converted to the type of the field. Path: $.channel."] } } }
 }

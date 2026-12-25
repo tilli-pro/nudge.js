@@ -1,6 +1,6 @@
 {
   "origin": "derived",
-  "source": "Derived: written from the documented behaviour of the public API",
+  "source": "Derived: the answer to a send from an IP address the account does not allow, HTTP 400 with error code 102",
   "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "channel": 0, "toEmailAddress": "recipient-1@example.com", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
   "response": { "status": 400, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "code": 400, "errCode": 102, "errors": ["Ip address 192.0.2.10 is not whitelisted"], "hasErrors": true, "errorGuid": "00000000-0000-4000-8000-000000000001" } }
 }

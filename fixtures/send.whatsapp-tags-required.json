@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a WhatsApp send that omits a merge tag the template needs, HTTP 500 with a text and no error code",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "channel": 2, "toPhoneNumber": "+15550100001", "mergeTags": [] } },
+  "response": { "status": 500, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 500, "Error": "These merge tags are required : fixtureTag" } }
+}

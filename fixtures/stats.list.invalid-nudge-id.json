@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a query by the id of a nudge that has no log on the channel, HTTP 400 with error code 137",
+  "request": { "method": "POST", "path": "v1/NotificationStats", "body": { "channel": 0, "ianaTimeZoneId": "UTC", "nudgeId": 7 } },
+  "response": { "status": 400, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "code": 400, "errCode": 137, "errors": ["Invalid NudgeId: 7"], "hasErrors": true, "errorGuid": "00000000-0000-4000-8000-000000000001" } }
+}

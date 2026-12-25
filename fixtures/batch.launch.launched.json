@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a launch that Nudge accepted to run now, the envelope with no data key",
+  "request": {"method":"POST","path":"v1/Nudge/Launch","body":{"channel":0,"nudgeExternalRef":"fixture-ref"}},
+  "response": {"status":200,"headers":{"content-type":"application/json; charset=utf-8"},"body":{"code":200,"errCode":0,"errors":[],"hasErrors":false,"errorGuid":null}}
+}

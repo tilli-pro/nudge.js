@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a request for a preference link that names a category the account does not have, HTTP 400 with a text and no error code",
+  "request": { "method": "POST", "path": "v1/CustomerPreference/CreateNudgeCustomerPreferenceLink", "body": { "recipientId": "fixture-recipient", "preferences": ["fixture-unknown-category"], "customFields": [] } },
+  "response": { "status": 400, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "data": null, "code": 400, "errCode": 0, "errors": ["Preferences : fixture-unknown-category not found."], "hasErrors": true, "errorGuid": "00000000-0000-4000-8000-000000000001" } }
+}

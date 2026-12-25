@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: an HTTP 200 answer to a send whose log id is empty, which the SDK reads as nothing queued",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "channel": 3, "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }], "recipientId": "fixture-recipient" } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": false, "Code": 200, "NotificationLogId": "" } }
+}

@@ -1,6 +1,6 @@
 {
   "origin": "derived",
-  "source": "Derived: written from the documented behaviour of the public API",
+  "source": "Derived: the answer to an SMS send on an account whose balance is spent, HTTP 500 with a text and no error code",
   "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "channel": 1, "toPhoneNumber": "+15550100001", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
   "response": { "status": 500, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 500, "Error": "Not Enough Balance" } }
 }

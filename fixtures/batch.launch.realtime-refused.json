@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a launch of a nudge that is sent one message at a time, HTTP 400 with a text and no error code",
+  "request": {"method":"POST","path":"v1/Nudge/Launch","body":{"channel":0,"nudgeId":1}},
+  "response": {"status":400,"headers":{"content-type":"application/json; charset=utf-8"},"body":{"code":400,"errCode":0,"errors":["RealTime Nudge cannot be Launched. Use Send API instead"],"hasErrors":true,"errorGuid":"00000000-0000-4000-8000-000000000001"}}
+}

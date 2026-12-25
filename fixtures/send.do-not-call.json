@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to an SMS send to a number on the do-not-call list, HTTP 200 with error code 148 and the id of the log",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "channel": 1, "toPhoneNumber": "+15550100001", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 200, "ErrCode": 148, "Error": "Not sent - phone number found in DNC list", "NotificationLogId": "00000000-0000-4000-8000-000000000001" } }
+}

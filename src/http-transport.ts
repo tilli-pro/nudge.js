@@ -1,5 +1,6 @@
 import {
   isRecord,
+  type NudgeFormPart,
   type NudgeRequest,
   type NudgeResponse,
   type NudgeTransport,
@@ -18,8 +19,8 @@ const HEADER_SAFE_KEY = /^[\t\n\r ]*[\x21-\x7e]+[\t\n\r ]*$/;
 
 export interface HttpTransportOptions {
   readonly apiKey: string;
-  readonly baseUrl?: string;
-  readonly fetch?: typeof globalThis.fetch;
+  readonly baseUrl?: string | undefined;
+  readonly fetch?: typeof globalThis.fetch | undefined;
 }
 
 function isHttpRoot(baseUrl: unknown): boolean {
@@ -35,11 +36,7 @@ export function assertConnectionOptions(
   apiKey: unknown,
   baseUrl: unknown,
 ): void {
-  if (
-    typeof apiKey !== "string" ||
-    apiKey.trim() === "" ||
-    !HEADER_SAFE_KEY.test(apiKey)
-  ) {
+  if (typeof apiKey !== "string" || !HEADER_SAFE_KEY.test(apiKey)) {
     throw new NudgeError({ code: "invalid", operation });
   }
   if (baseUrl !== undefined && !isHttpRoot(baseUrl)) {
@@ -71,6 +68,22 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
+function buildForm(parts: readonly NudgeFormPart[]): FormData {
+  const form = new FormData();
+  for (const part of parts) {
+    if ("content" in part) {
+      form.append(
+        part.name,
+        new Blob([part.content], { type: part.contentType }),
+        part.filename,
+      );
+    } else {
+      form.append(part.name, part.value);
+    }
+  }
+  return form;
+}
+
 export function createHttpTransport(
   options: HttpTransportOptions,
 ): NudgeTransport {
@@ -88,19 +101,24 @@ export function createHttpTransport(
   return {
     async request(request: NudgeRequest): Promise<NudgeResponse> {
       const hasBody = request.body !== undefined;
+      const { form } = request;
+      if (hasBody && form !== undefined) {
+        throw new NudgeError({ code: "invalid", operation: request.operation });
+      }
       const headers: Record<string, string> = {
         authorization: apiKey,
         accept: "application/json",
       };
-      if (hasBody) {
-        headers["content-type"] = "application/json";
-      }
       const init: RequestInit = {
         method: request.method,
         headers,
         signal: request.signal,
       };
-      if (hasBody) {
+      if (form !== undefined) {
+        // No content-type: fetch writes it, with the boundary it chose.
+        init.body = buildForm(form);
+      } else if (hasBody) {
+        headers["content-type"] = "application/json";
         init.body = JSON.stringify(request.body);
       }
       const doFetch = fetchOption ?? globalThis.fetch;

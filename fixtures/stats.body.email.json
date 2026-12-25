@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a read of the body of an e-mail log, the HTML that was sent",
+  "request": { "method": "POST", "path": "v1/NotificationStats/GetNotificationBody", "body": { "channel": 0, "notificationLogId": "00000000-0000-4000-8000-000000000001" } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "data": "<p>Fixture body</p>", "code": 200, "errCode": 0, "errors": [], "hasErrors": false, "errorGuid": null } }
+}

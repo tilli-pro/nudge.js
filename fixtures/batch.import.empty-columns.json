@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a contact file whose header has an empty column name, HTTP 500 around the data of an import that made no group",
+  "request": {"method":"POST","path":"v1/ContactData/Import","form":[{"name":"Channel","value":"0"},{"name":"Delimiter","value":","},{"name":"NudgeExternalRef","value":"fixture-ref"},{"name":"File","filename":"fixture-contacts.csv","contentType":"text/csv","bytes":62}]},
+  "response": {"status":500,"headers":{"content-type":"application/json; charset=utf-8"},"body":{"data":{"recipientGroupId":0,"recipientIdWarning":null},"code":500,"errCode":0,"errors":["File contains empty columns. Please correct the csv file and try again"],"hasErrors":true,"errorGuid":"00000000-0000-4000-8000-000000000001"}}
+}

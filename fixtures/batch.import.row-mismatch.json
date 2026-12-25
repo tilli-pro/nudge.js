@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a contact file with a row that has fewer columns than its header, HTTP 420 with the row quoted in the text",
+  "request": {"method":"POST","path":"v1/ContactData/Import","form":[{"name":"Channel","value":"0"},{"name":"Delimiter","value":","},{"name":"NudgeExternalRef","value":"fixture-ref"},{"name":"File","filename":"fixture-contacts.csv","contentType":"text/csv","bytes":62}]},
+  "response": {"status":420,"headers":{"content-type":"application/json; charset=utf-8"},"body":{"data":{"recipientGroupId":0,"recipientIdWarning":null},"code":420,"errCode":0,"errors":["Line Number:2 Row columns count: 1 should match with header row columns count : 2. Row data fixture-row"],"hasErrors":true,"errorGuid":"00000000-0000-4000-8000-000000000001"}}
+}

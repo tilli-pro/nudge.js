@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a read of a body that failed through a fault of Nudge, HTTP 400 around a body that says code 500",
+  "request": { "method": "POST", "path": "v1/NotificationStats/GetNotificationBody", "body": { "channel": 0, "notificationLogId": "00000000-0000-4000-8000-000000000001" } },
+  "response": { "status": 400, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "data": null, "code": 500, "errCode": 0, "errors": ["Unable to retrieve the notification body."], "hasErrors": true, "errorGuid": "00000000-0000-4000-8000-000000000002" } }
+}

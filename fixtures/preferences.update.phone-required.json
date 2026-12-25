@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to an update that sets the SMS flag and carries no phone number, HTTP 400 with error code 1005",
+  "request": { "method": "POST", "path": "v1/CustomerPreference/Update", "body": { "recipientId": "fixture-recipient", "customFields": [], "preferences": [{ "preferenceType": "Fixture category", "smsSubscribed": true }] } },
+  "response": { "status": 400, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "code": 400, "errCode": 1005, "errors": ["PhoneNumber is required"], "hasErrors": true, "errorGuid": "00000000-0000-4000-8000-000000000001" } }
+}

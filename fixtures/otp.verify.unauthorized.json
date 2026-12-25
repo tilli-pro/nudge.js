@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a check with a key Nudge does not know, HTTP 401 with error code 101",
+  "request": { "method": "POST", "path": "v1/Otp/Verify", "body": { "otpSessionId": 12345, "code": 12345 } },
+  "response": { "status": 401, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 400, "ErrCode": 101, "Error": "API KEY not found or Invalid API KEY" } }
+}

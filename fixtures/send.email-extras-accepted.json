@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to an e-mail send with cc, bcc, an attachment and a collection that Nudge accepted",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "channel": 0, "toEmailAddress": "recipient-1@example.com", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }], "emailCc": "recipient-2@example.com,recipient-3@example.com", "emailBcc": "recipient-4@example.com", "emailAttachments": [{ "fileName": "fixture.pdf", "mimeType": "application/pdf", "content": "Zml4dHVyZQ==" }], "collections": [{ "name": "fixtureItems", "rows": [{ "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] }] }] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": false, "Code": 200, "NotificationLogId": "00000000-0000-4000-8000-000000000001" } }
+}

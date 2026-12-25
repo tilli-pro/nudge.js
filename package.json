@@ -1,8 +1,19 @@
 {
   "name": "@tilli.dev/nudge.js",
   "version": "0.2.0",
-  "description": "TypeScript client for the Nudge API: send by template, delivery stats and recipient preferences",
-  "keywords": ["nudge", "email", "sms", "transactional email"],
+  "description": "TypeScript client for the Nudge API: sends on email, SMS, WhatsApp and IVR, one-time codes, delivery stats, recipient preferences, batch imports and surveys",
+  "keywords": [
+    "nudge",
+    "tilli",
+    "email",
+    "sms",
+    "whatsapp",
+    "ivr",
+    "otp",
+    "transactional email",
+    "notifications",
+    "typescript"
+  ],
   "license": "MIT",
   "author": "Ibrahim Saberi",
   "repository": {

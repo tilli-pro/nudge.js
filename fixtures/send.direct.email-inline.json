@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a direct e-mail send that carries its subject, its HTML and a sender, and that Nudge accepted",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "channel": 0, "template": { "subject": "Fixture subject", "bodyHtml": "<p>%fixtureTag%</p>" }, "senderEmail": "sender@example.com", "senderName": "Fixture Sender", "replyTo": "sender@example.com", "toEmailAddress": "recipient-1@example.com", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": false, "Code": 200, "NotificationLogId": "00000000-0000-4000-8000-000000000001" } }
+}
