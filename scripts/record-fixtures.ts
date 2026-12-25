@@ -33,7 +33,8 @@ export interface ScrubContext {
   readonly ref: string;
   readonly preference: string;
   readonly email: string;
-  readonly phone: string;
+  /** The number the SMS steps send to, when they are recorded. */
+  readonly phone?: string;
   /** The ref of the nudge whose template holds %OTP%, when the OTP steps are recorded. */
   readonly otpRef?: string;
   /** The address that is unsubscribed from the nudge, when that step is recorded. */
@@ -95,33 +96,65 @@ export const RECORDABLE: readonly string[] = [
   "send.all-unsubscribed",
 ];
 
-/** The steps that run only when their variable is set: each needs a record the account may not have. */
+/**
+ * The steps that run only when their variable is set: each needs a record or a channel the account may
+ * not have. A step under two variables runs when both are set: the OTP steps send their code by SMS.
+ */
 export const OPTIONAL_RECORDINGS: {
+  readonly NUDGE_FIXTURE_PHONE: readonly string[];
   readonly NUDGE_FIXTURE_OTP_REF: readonly string[];
   readonly NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: readonly string[];
 } = {
+  NUDGE_FIXTURE_PHONE: [
+    "send.sms-accepted",
+    "send.sms-number-refused",
+    "send.multi.none-failed",
+    "send.multi.all-accepted",
+    "otp.send.accepted",
+    "otp.verify.wrong-code",
+  ],
   NUDGE_FIXTURE_OTP_REF: ["otp.send.accepted", "otp.verify.wrong-code"],
   NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: ["send.all-unsubscribed"],
 };
 
-/** The fixtures a run leaves as they are, by the variable that would record them. */
+/** An optional value as the run reads it: one that holds only blanks is not set. */
+function given(value: string | undefined): string {
+  return (value ?? "").trim();
+}
+
+/**
+ * The fixtures a run leaves as they are, by what would record them: one variable, or every variable that
+ * is not set of a step that needs more than one.
+ */
 export function skippedRecordings(
-  env: Pick<RecorderEnv, "otpRef" | "unsubscribedEmail">,
+  env: Pick<RecorderEnv, "phone" | "otpRef" | "unsubscribedEmail">,
 ): readonly (readonly [string, readonly string[]])[] {
   const set: Record<keyof typeof OPTIONAL_RECORDINGS, boolean> = {
-    NUDGE_FIXTURE_OTP_REF: (env.otpRef ?? "") !== "",
-    NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: (env.unsubscribedEmail ?? "") !== "",
+    NUDGE_FIXTURE_PHONE: given(env.phone) !== "",
+    NUDGE_FIXTURE_OTP_REF: given(env.otpRef) !== "",
+    NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: given(env.unsubscribedEmail) !== "",
   };
-  return Object.entries(OPTIONAL_RECORDINGS).filter(
+  const unset = Object.entries(OPTIONAL_RECORDINGS).filter(
     ([variable]) => !set[variable as keyof typeof OPTIONAL_RECORDINGS],
   );
+  const skipped = new Map<string, string[]>();
+  for (const name of RECORDABLE) {
+    const missing = unset
+      .filter(([, names]) => names.includes(name))
+      .map(([variable]) => variable);
+    if (missing.length === 0) {
+      continue;
+    }
+    const variables = missing.join(", ");
+    skipped.set(variables, [...(skipped.get(variables) ?? []), name]);
+  }
+  return [...skipped];
 }
 
 const VARIABLES = [
   "NUDGE_API_KEY",
   "NUDGE_BASE_URL",
   "NUDGE_FIXTURE_EMAIL",
-  "NUDGE_FIXTURE_PHONE",
   "NUDGE_FIXTURE_REF",
   "NUDGE_FIXTURE_PREFERENCE",
 ] as const;
@@ -137,10 +170,14 @@ export interface RecorderEnv {
   readonly apiKey: string;
   readonly baseUrl: string;
   readonly email: string;
-  readonly phone: string;
   readonly ref: string;
   readonly preference: string;
-  /** NUDGE_FIXTURE_OTP_REF: a nudge on SMS whose template holds %OTP% and the fixture tag. */
+  /** NUDGE_FIXTURE_PHONE: a number the account can send an SMS to. The ref's nudge is on SMS as well. */
+  readonly phone?: string;
+  /**
+   * NUDGE_FIXTURE_OTP_REF: a nudge on SMS whose template holds %OTP% and the fixture tag. Its steps send
+   * their code to NUDGE_FIXTURE_PHONE, and run only when that is set as well.
+   */
   readonly otpRef?: string;
   /** NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: an address unsubscribed from the e-mail nudge of the ref. */
   readonly unsubscribedEmail?: string;
@@ -285,7 +322,8 @@ export function scrubFixture(value: unknown, context: ScrubContext): unknown {
 
 export function assertScrubbed(text: string, context: ScrubContext): void {
   const lower = text.toLowerCase();
-  const phoneDigits = context.phone.replace(NON_DIGITS, "");
+  const phone = context.phone ?? "";
+  const phoneDigits = phone.replace(NON_DIGITS, "");
   const withoutGuids = text.replace(GUID, " ");
   const checks: readonly (readonly [string, boolean])[] = [
     ["the api key", context.apiKey !== "" && text.includes(context.apiKey)],
@@ -300,8 +338,8 @@ export function assertScrubbed(text: string, context: ScrubContext): void {
     ],
     [
       "the fixture number",
-      context.phone !== "" &&
-        (text.includes(context.phone) ||
+      phone !== "" &&
+        (text.includes(phone) ||
           (phoneDigits !== "" && text.includes(phoneDigits))),
     ],
     [
@@ -338,11 +376,11 @@ export function readEnv(env: NodeJS.ProcessEnv): RecorderEnv {
     apiKey: read("NUDGE_API_KEY"),
     baseUrl: read("NUDGE_BASE_URL"),
     email: read("NUDGE_FIXTURE_EMAIL"),
-    phone: read("NUDGE_FIXTURE_PHONE"),
     ref: read("NUDGE_FIXTURE_REF"),
     preference: read("NUDGE_FIXTURE_PREFERENCE"),
-    otpRef: env.NUDGE_FIXTURE_OTP_REF ?? "",
-    unsubscribedEmail: env.NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL ?? "",
+    phone: given(env.NUDGE_FIXTURE_PHONE),
+    otpRef: given(env.NUDGE_FIXTURE_OTP_REF),
+    unsubscribedEmail: given(env.NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL),
   };
 }
 
@@ -353,8 +391,9 @@ export function recordingPlan(
   const k1 = randomUUID();
   const k2 = randomUUID();
   const k3 = randomUUID();
-  const otpRef = env.otpRef ?? "";
-  const unsubscribedEmail = env.unsubscribedEmail ?? "";
+  const phone = given(env.phone);
+  const otpRef = given(env.otpRef);
+  const unsubscribedEmail = given(env.unsubscribedEmail);
   const unknownId = randomUUID();
   const mergeTags = { fixtureTag: "fixture value" };
   const send = (
@@ -408,10 +447,25 @@ export function recordingPlan(
     multiSendRequest({
       externalRef,
       channels: ["email", "sms"],
-      to: { email: env.email, phone: env.phone },
+      to: { email: env.email, phone },
       mergeTags,
       ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
     });
+  // Each of the four sends on SMS, alone or beside e-mail: none is asked of an account without a number.
+  const smsSends: readonly Planned[] =
+    phone === ""
+      ? []
+      : [
+          fixed("send.sms-accepted", sms(phone, k2)),
+          fixed("send.sms-number-refused", sms("+1555")),
+        ];
+  const multiSends: readonly Planned[] =
+    phone === ""
+      ? []
+      : [
+          fixed("send.multi.none-failed", multi(`${env.ref}-unknown`)),
+          fixed("send.multi.all-accepted", multi(env.ref, k3)),
+        ];
   const session = (recorded: ReadonlyMap<string, Exchange>): number => {
     const result = readOtpSendResult(
       recorded.get("otp.send.accepted")?.response.body,
@@ -423,7 +477,7 @@ export function recordingPlan(
   };
   // One code is sent by SMS, and one wrong guess is spent on its session.
   const otp: readonly Planned[] =
-    otpRef === ""
+    otpRef === "" || phone === ""
       ? []
       : [
           fixed(
@@ -431,7 +485,7 @@ export function recordingPlan(
             otpSendRequest({
               externalRef: otpRef,
               channel: "sms",
-              to: { phone: env.phone },
+              to: { phone },
               mergeTags,
               expirySeconds: 60,
               length: 6,
@@ -503,8 +557,7 @@ export function recordingPlan(
         mergeTags: [],
       }),
     ),
-    fixed("send.sms-accepted", sms(env.phone, k2)),
-    fixed("send.sms-number-refused", sms("+1555")),
+    ...smsSends,
     fixed(
       "stats.list.window",
       statsListRequest({
@@ -560,8 +613,7 @@ export function recordingPlan(
       "batch.launch.unknown-ref",
       launchRequest({ channel: "email", externalRef: `${env.ref}-unknown` }),
     ),
-    fixed("send.multi.none-failed", multi(`${env.ref}-unknown`)),
-    fixed("send.multi.all-accepted", multi(env.ref, k3)),
+    ...multiSends,
     ...otp,
     ...unsubscribed,
   ];
@@ -650,9 +702,9 @@ export function scrubContextOf(env: RecorderEnv): ScrubContext {
     ref: env.ref,
     preference: env.preference,
     email: env.email,
-    phone: env.phone,
-    otpRef: env.otpRef ?? "",
-    unsubscribedEmail: env.unsubscribedEmail ?? "",
+    phone: given(env.phone),
+    otpRef: given(env.otpRef),
+    unsubscribedEmail: given(env.unsubscribedEmail),
   };
 }
 

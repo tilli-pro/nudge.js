@@ -444,6 +444,33 @@ describe("assertScrubbed", () => {
   });
 });
 
+describe("the scrubber without a fixture number", () => {
+  const { phone: _phone, ...rest } = context;
+  const without: readonly ScrubContext[] = [rest, { ...rest, phone: "" }];
+
+  it.each(without)("scrubs as it does with one", (noPhone) => {
+    expect(scrubFixture(SAMPLE, noPhone)).toEqual(
+      scrubFixture(SAMPLE, context),
+    );
+    // An empty pattern would match between every two characters.
+    expect(scrubFixture({ text: "plain text, 12:30" }, noPhone)).toEqual({
+      text: "plain text, 12:30",
+    });
+  });
+
+  it.each(without)(
+    "accepts scrubbed text and still refuses a number",
+    (noPhone) => {
+      const text = JSON.stringify(scrubFixture(SAMPLE, noPhone));
+      expect(() => assertScrubbed(text, noPhone)).not.toThrow();
+      expect(() => assertScrubbed("plain text", noPhone)).not.toThrow();
+      expect(() => assertScrubbed("to +12025550123", noPhone)).toThrow(
+        "record-fixtures: a number survived scrubbing",
+      );
+    },
+  );
+});
+
 describe("assertScrubbed with the optional values", () => {
   it("refuses text that still holds the unsubscribed address", () => {
     expect(() =>
@@ -515,10 +542,21 @@ describe("recordingPlan", () => {
 
   it("leaves out the steps whose optional variable is not set", () => {
     expect(OPTIONAL_RECORDINGS).toEqual({
+      NUDGE_FIXTURE_PHONE: [
+        "send.sms-accepted",
+        "send.sms-number-refused",
+        "send.multi.none-failed",
+        "send.multi.all-accepted",
+        "otp.send.accepted",
+        "otp.verify.wrong-code",
+      ],
       NUDGE_FIXTURE_OTP_REF: ["otp.send.accepted", "otp.verify.wrong-code"],
       NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: ["send.all-unsubscribed"],
     });
-    const optional = Object.values(OPTIONAL_RECORDINGS).flat();
+    const optional = [
+      ...OPTIONAL_RECORDINGS.NUDGE_FIXTURE_OTP_REF,
+      ...OPTIONAL_RECORDINGS.NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL,
+    ];
     const { otpRef: _otpRef, unsubscribedEmail: _gone, ...required } = env;
     expect(
       recordingPlan(required, TODAY).map((planned) => planned.name),
@@ -538,7 +576,99 @@ describe("recordingPlan", () => {
     );
   });
 
-  it("reads the six required variables and the two optional ones", () => {
+  it("leaves out every step that needs SMS when no number is set", () => {
+    const needsSms = OPTIONAL_RECORDINGS.NUDGE_FIXTURE_PHONE;
+    const { phone: _phone, ...noPhone } = env;
+    const expected = RECORDABLE.filter((name) => !needsSms.includes(name));
+    expect(expected).toHaveLength(RECORDABLE.length - 6);
+    for (const without of [noPhone, { ...noPhone, phone: "" }]) {
+      const plan = recordingPlan(without, TODAY);
+      expect(plan.map((planned) => planned.name)).toEqual(expected);
+      // No request of the run names the SMS channel of a send, or a number.
+      for (const planned of plan) {
+        const { path, body } = planned.build(earlier);
+        const sent = JSON.stringify(body ?? null);
+        expect(sent, planned.name).not.toContain("toPhoneNumber");
+        expect(sent, planned.name).not.toContain("multiChannel");
+        if (path === "v2/Nudge/Send") {
+          expect(sent, planned.name).not.toContain('"channel":1');
+        }
+      }
+    }
+    // The OTP steps need the number and the ref of their nudge.
+    expect(
+      recordingPlan(
+        { ...noPhone, otpRef: "", unsubscribedEmail: "" },
+        TODAY,
+      ).map((planned) => planned.name),
+    ).toEqual(
+      expected.filter(
+        (name) =>
+          !OPTIONAL_RECORDINGS.NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL.includes(name),
+      ),
+    );
+  });
+
+  it("treats an optional variable that holds only blanks as not set", () => {
+    const variables = {
+      NUDGE_API_KEY: env.apiKey,
+      NUDGE_BASE_URL: env.baseUrl,
+      NUDGE_FIXTURE_EMAIL: env.email,
+      NUDGE_FIXTURE_REF: env.ref,
+      NUDGE_FIXTURE_PREFERENCE: env.preference,
+    };
+    const unset = { ...env, phone: "", otpRef: "", unsubscribedEmail: "" };
+    const names = (run: RecorderEnv): readonly string[] =>
+      recordingPlan(run, TODAY).map((planned) => planned.name);
+    for (const blank of [" ", "\t", " \n "]) {
+      expect(
+        readEnv({
+          ...variables,
+          NUDGE_FIXTURE_PHONE: blank,
+          NUDGE_FIXTURE_OTP_REF: blank,
+          NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: blank,
+        }),
+      ).toEqual(unset);
+      // A run that is handed the blanks themselves plans and reports as one without them.
+      const blanks = {
+        ...env,
+        phone: blank,
+        otpRef: blank,
+        unsubscribedEmail: blank,
+      };
+      expect(names(blanks)).toEqual(names(unset));
+      expect(skippedRecordings(blanks)).toEqual(skippedRecordings(unset));
+      expect(scrubContextOf(blanks)).toEqual(scrubContextOf(unset));
+      // Each one alone: a blank number is no number, whatever else is set.
+      expect(names({ ...env, phone: blank })).toEqual(
+        names({ ...env, phone: "" }),
+      );
+      expect(skippedRecordings({ ...env, phone: blank })).toEqual(
+        skippedRecordings({ ...env, phone: "" }),
+      );
+      expect(names({ ...env, otpRef: blank })).toEqual(
+        names({ ...env, otpRef: "" }),
+      );
+      expect(names({ ...env, unsubscribedEmail: blank })).toEqual(
+        names({ ...env, unsubscribedEmail: "" }),
+      );
+      for (const planned of recordingPlan({ ...env, phone: blank }, TODAY)) {
+        const sent = JSON.stringify(planned.build(earlier).body ?? null);
+        expect(sent, planned.name).not.toContain("toPhoneNumber");
+      }
+    }
+    // A value with blanks around it is read without them.
+    expect(
+      readEnv({
+        ...variables,
+        NUDGE_FIXTURE_PHONE: ` ${env.phone} `,
+        NUDGE_FIXTURE_OTP_REF: " staging-ref-otp\n",
+        NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: "\tgone@example.net",
+      }),
+    ).toEqual(env);
+  });
+
+  it("reads the five required variables and the three optional ones", () => {
     const variables = {
       NUDGE_API_KEY: env.apiKey,
       NUDGE_BASE_URL: env.baseUrl,
@@ -562,6 +692,24 @@ describe("recordingPlan", () => {
     expect(() =>
       readEnv({ ...variables, NUDGE_FIXTURE_REF: "", NUDGE_API_KEY: "" }),
     ).toThrow("record-fixtures: set NUDGE_API_KEY, NUDGE_FIXTURE_REF");
+    const { NUDGE_FIXTURE_PHONE: _phone, ...noPhone } = variables;
+    for (const without of [noPhone, { ...noPhone, NUDGE_FIXTURE_PHONE: "" }]) {
+      expect(readEnv(without)).toEqual({
+        ...env,
+        phone: "",
+        otpRef: "",
+        unsubscribedEmail: "",
+      });
+    }
+    expect(() =>
+      readEnv({
+        NUDGE_FIXTURE_PHONE: "",
+        NUDGE_FIXTURE_OTP_REF: "",
+        NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL: "",
+      }),
+    ).toThrow(
+      "record-fixtures: set NUDGE_API_KEY, NUDGE_BASE_URL, NUDGE_FIXTURE_EMAIL, NUDGE_FIXTURE_REF, NUDGE_FIXTURE_PREFERENCE",
+    );
   });
 
   it("scrubs with every value of the run, the optional ones included", () => {
@@ -576,21 +724,66 @@ describe("recordingPlan", () => {
       otpRef: "",
       unsubscribedEmail: "",
     });
+    const { phone: _phone, ...noPhone } = env;
+    expect(scrubContextOf(noPhone)).toEqual({
+      ...context,
+      phone: "",
+      otpRef: "staging-ref-otp",
+      unsubscribedEmail: "gone@example.net",
+    });
   });
 
   it("names the fixtures a run skips, by the variable that is not set", () => {
+    const phone = context.phone;
+    const smsSends = [
+      "send.sms-accepted",
+      "send.sms-number-refused",
+      "send.multi.none-failed",
+      "send.multi.all-accepted",
+    ];
+    const otpSteps = ["otp.send.accepted", "otp.verify.wrong-code"];
     expect(skippedRecordings(env)).toEqual([]);
     expect(
-      skippedRecordings({ otpRef: "", unsubscribedEmail: "a@b.net" }),
-    ).toEqual([
-      ["NUDGE_FIXTURE_OTP_REF", ["otp.send.accepted", "otp.verify.wrong-code"]],
-    ]);
-    expect(skippedRecordings({ otpRef: "staging-ref-otp" })).toEqual([
+      skippedRecordings({ phone, otpRef: "", unsubscribedEmail: "a@b.net" }),
+    ).toEqual([["NUDGE_FIXTURE_OTP_REF", otpSteps]]);
+    expect(skippedRecordings({ phone, otpRef: "staging-ref-otp" })).toEqual([
       ["NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL", ["send.all-unsubscribed"]],
     ]);
-    expect(skippedRecordings({}).flatMap(([, names]) => names)).toEqual(
-      Object.values(OPTIONAL_RECORDINGS).flat(),
-    );
+    // Without a number, the OTP steps wait for it whether or not their ref is set.
+    for (const none of [undefined, ""]) {
+      expect(
+        skippedRecordings({
+          phone: none,
+          otpRef: "staging-ref-otp",
+          unsubscribedEmail: "a@b.net",
+        }),
+      ).toEqual([["NUDGE_FIXTURE_PHONE", [...smsSends, ...otpSteps]]]);
+    }
+    // A step that waits for two variables names both, on one line.
+    expect(skippedRecordings({})).toEqual([
+      ["NUDGE_FIXTURE_PHONE", smsSends],
+      ["NUDGE_FIXTURE_PHONE, NUDGE_FIXTURE_OTP_REF", otpSteps],
+      ["NUDGE_FIXTURE_UNSUBSCRIBED_EMAIL", ["send.all-unsubscribed"]],
+    ]);
+    // Whatever is set, a fixture is either planned or named as skipped, never both.
+    for (const candidate of [
+      env,
+      {},
+      { phone },
+      { otpRef: "staging-ref-otp" },
+      { phone: "", unsubscribedEmail: "gone@example.net" },
+    ]) {
+      const run = {
+        ...env,
+        phone: "",
+        otpRef: "",
+        unsubscribedEmail: "",
+        ...candidate,
+      };
+      const planned = recordingPlan(run, TODAY).map((step) => step.name);
+      const skipped = skippedRecordings(run).flatMap(([, names]) => names);
+      expect([...planned, ...skipped].sort()).toEqual([...RECORDABLE].sort());
+    }
   });
 
   // The recorder writes nothing once a step answers 429 or 5xx.

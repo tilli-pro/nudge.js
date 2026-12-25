@@ -11,19 +11,27 @@ const REQUIRED = [
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const enabled =
-  process.env.NUDGE_LIVE === "1" &&
-  REQUIRED.every((name) => (process.env[name] ?? "") !== "");
+// A variable that holds only blanks is not set.
+function given(name: string): string {
+  return (process.env[name] ?? "").trim();
+}
+
+const live = process.env.NUDGE_LIVE === "1";
+const missing = REQUIRED.filter((name) => given(name) === "");
+// A run that was asked for fails by name: it does not pass as skipped.
+if (live && missing.length > 0) {
+  throw new Error(`live test: set ${missing.join(", ")}`);
+}
 
 function need(name: string): string {
-  const value = process.env[name];
-  if (value === undefined || value === "") {
+  const value = given(name);
+  if (value === "") {
     throw new Error(`${name} is not set`);
   }
   return value;
 }
 
-describe.skipIf(!enabled)("live Nudge", () => {
+describe.skipIf(!live)("live Nudge", () => {
   it("sends once, replays the same key and reads the details", async () => {
     const client = createNudgeClient({
       apiKey: need("NUDGE_API_KEY"),
@@ -51,8 +59,8 @@ describe.skipIf(!enabled)("live Nudge", () => {
   });
 
   // Needs NUDGE_FIXTURE_PHONE, and the ref's nudge on SMS as well as e-mail.
-  it.skipIf((process.env.NUDGE_FIXTURE_PHONE ?? "") === "")(
-    "sends one nudge by e-mail and SMS and reads a leg for each",
+  it.skipIf(given("NUDGE_FIXTURE_PHONE") === "")(
+    "sends one nudge by e-mail and SMS and reads a leg for each (needs NUDGE_FIXTURE_PHONE)",
     async () => {
       const client = createNudgeClient({
         apiKey: need("NUDGE_API_KEY"),
@@ -79,10 +87,10 @@ describe.skipIf(!enabled)("live Nudge", () => {
 
   // Needs NUDGE_FIXTURE_PHONE and NUDGE_FIXTURE_OTP_REF, a nudge on SMS whose template holds %OTP%.
   it.skipIf(
-    (process.env.NUDGE_FIXTURE_PHONE ?? "") === "" ||
-      (process.env.NUDGE_FIXTURE_OTP_REF ?? "") === "",
+    given("NUDGE_FIXTURE_PHONE") === "" ||
+      given("NUDGE_FIXTURE_OTP_REF") === "",
   )(
-    "sends a code, reads when it expires and spends one wrong guess",
+    "sends a code, reads when it expires and spends one wrong guess (needs NUDGE_FIXTURE_PHONE and NUDGE_FIXTURE_OTP_REF)",
     async () => {
       const client = createNudgeClient({
         apiKey: need("NUDGE_API_KEY"),
