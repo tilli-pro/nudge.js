@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  readBody,
   readDetails,
   readLogPage,
+  type StatsBodyInput,
+  type StatsDetailsInput,
   type StatsQuery,
+  statsBodyRequest,
   statsDetailsRequest,
   statsListRequest,
 } from "../src/stats.js";
@@ -23,6 +27,8 @@ const FULL_QUERY: StatsQuery = {
   to: "2026-10-12T00:00:00",
   skip: 20,
   top: 10,
+  nudgeId: 7,
+  includeClicks: true,
 };
 
 function bodyOf(query: StatsQuery): Record<string, unknown> {
@@ -43,12 +49,12 @@ const envelope = (data: unknown) => ({
 
 describe("statsListRequest", () => {
   it("posts the channel as a number with the time zone", () => {
-    const spec = statsListRequest({ channel: "email", timeZone: "UTC" });
+    const spec = statsListRequest({ channel: "email", timeZone: "Etc/UTC" });
     expect(spec).toEqual({
       operation: "stats.list",
       method: "POST",
       path: "v1/NotificationStats",
-      body: { channel: 0, ianaTimeZoneId: "UTC" },
+      body: { channel: 0, ianaTimeZoneId: "Etc/UTC" },
     });
     expect(Object.keys(spec).sort()).toEqual([
       "body",
@@ -56,14 +62,22 @@ describe("statsListRequest", () => {
       "operation",
       "path",
     ]);
-    expect(Object.keys(bodyOf({ channel: "email", timeZone: "UTC" }))).toEqual([
-      "channel",
-      "ianaTimeZoneId",
-    ]);
-    expect(bodyOf({ channel: "sms", timeZone: "UTC" })).toEqual({
+    expect(
+      Object.keys(bodyOf({ channel: "email", timeZone: "Etc/UTC" })),
+    ).toEqual(["channel", "ianaTimeZoneId"]);
+    expect(bodyOf({ channel: "sms", timeZone: "Etc/UTC" })).toEqual({
       channel: 1,
-      ianaTimeZoneId: "UTC",
+      ianaTimeZoneId: "Etc/UTC",
     });
+  });
+
+  it("sends each of the five channels as Nudge's number", () => {
+    const channels = ["email", "sms", "whatsapp", "push", "ivr"] as const;
+    expect(
+      channels.map(
+        (channel) => bodyOf({ channel, timeZone: "Etc/UTC" }).channel,
+      ),
+    ).toEqual([0, 1, 2, 3, 4]);
   });
 
   it("adds optional filters only when given", () => {
@@ -79,6 +93,8 @@ describe("statsListRequest", () => {
       toTime: "2026-10-12T00:00:00",
       skip: 20,
       top: 10,
+      nudgeId: 7,
+      returnClicks: true,
     });
     expect(Object.keys(bodyOf(FULL_QUERY))).toEqual([
       ...[
@@ -90,10 +106,11 @@ describe("statsListRequest", () => {
         "mobileNumber",
       ],
       ...["status", "fromTime", "toTime", "skip", "top"],
+      ...["nudgeId", "returnClicks"],
     ]);
     const zeros = bodyOf({
       channel: "email",
-      timeZone: "UTC",
+      timeZone: "Etc/UTC",
       skip: 0,
       status: 0,
     });
@@ -108,7 +125,7 @@ describe("statsListRequest", () => {
   it("sends the phone as digits only", () => {
     const body = bodyOf({
       channel: "sms",
-      timeZone: "UTC",
+      timeZone: "Etc/UTC",
       phone: "+1 (555) 010-0001",
     });
     expect(body.mobileNumber).toBe("15550100001");
@@ -118,7 +135,7 @@ describe("statsListRequest", () => {
   it("sends from and to unchanged as fromTime and toTime", () => {
     const body = bodyOf({
       channel: "email",
-      timeZone: "UTC",
+      timeZone: "Etc/UTC",
       from: "2026-10-11T08:15:30",
       to: "2026-10-11T00:00:00",
     });
@@ -126,8 +143,21 @@ describe("statsListRequest", () => {
     expect(body.toTime).toBe("2026-10-11T00:00:00");
   });
 
-  it("never asks for clicks", () => {
-    expect(bodyOf(FULL_QUERY)).not.toHaveProperty("returnClicks");
+  it("asks for clicks only when includeClicks is true, and never says false", () => {
+    const query: StatsQuery = { channel: "email", timeZone: "Etc/UTC" };
+    expect(bodyOf({ ...query, includeClicks: true }).returnClicks).toBe(true);
+    expect(bodyOf(query)).not.toHaveProperty("returnClicks");
+    expect(bodyOf({ ...query, includeClicks: false })).not.toHaveProperty(
+      "returnClicks",
+    );
+    expect(bodyOf({ ...query, includeClicks: true })).not.toHaveProperty(
+      "includeClicks",
+    );
+  });
+
+  it("filters by the nudge's id", () => {
+    const body = bodyOf({ channel: "ivr", timeZone: "Etc/UTC", nudgeId: 7 });
+    expect(body).toEqual({ channel: 4, ianaTimeZoneId: "Etc/UTC", nudgeId: 7 });
   });
 });
 
@@ -169,6 +199,7 @@ describe("readLogPage", () => {
           recipientId: "fixture-recipient",
           email: EMAIL,
           phone: null,
+          deviceToken: null,
           scheduledOn: "2026-10-11T09:30:00",
           sentOn: "2026-10-11T09:30:02",
           status: 4,
@@ -176,12 +207,14 @@ describe("readLogPage", () => {
           failureDescription: null,
           nudgeName: "Fixture nudge",
           clicksCount: 0,
+          clicks: null,
         },
         {
           notificationLogId: placeholderId(2),
           recipientId: null,
           email: null,
           phone: "15550100001",
+          deviceToken: null,
           scheduledOn: "2026-10-11T09:30:00",
           sentOn: "2026-10-11T09:30:02",
           status: 3,
@@ -189,6 +222,7 @@ describe("readLogPage", () => {
           failureDescription: "Mailbox unavailable",
           nudgeName: "Fixture nudge",
           clicksCount: 2,
+          clicks: null,
         },
       ],
     });
@@ -198,6 +232,7 @@ describe("readLogPage", () => {
         "recipientId",
         "email",
         "phone",
+        "deviceToken",
         "scheduledOn",
         "sentOn",
       ],
@@ -207,6 +242,7 @@ describe("readLogPage", () => {
         "failureDescription",
         "nudgeName",
         "clicksCount",
+        "clicks",
       ],
     ]);
     expect(readLogPage(page([]))).toEqual({ entries: [] });
@@ -226,6 +262,7 @@ describe("readLogPage", () => {
         recipientId: null,
         email: null,
         phone: null,
+        deviceToken: null,
         scheduledOn: "2026-10-11T09:31:00",
         sentOn: null,
         status: 0,
@@ -233,8 +270,101 @@ describe("readLogPage", () => {
         failureDescription: null,
         nudgeName: null,
         clicksCount: 0,
+        clicks: null,
       },
     ]);
+  });
+
+  it("reads a push entry's mobileNumber as its device token", () => {
+    const push = { ...ENTRY, toEmail: null, mobileNumber: "fixture-token" };
+    const [entry] =
+      readLogPage(page([push]), { channel: "push" })?.entries ?? [];
+    expect(entry).toMatchObject({ phone: null, deviceToken: "fixture-token" });
+    const [bare] =
+      readLogPage(page([{ ...push, mobileNumber: null }]), { channel: "push" })
+        ?.entries ?? [];
+    expect(bare).toMatchObject({ phone: null, deviceToken: null });
+    for (const channel of ["sms", "whatsapp", "ivr"] as const) {
+      const [other] = readLogPage(page([push]), { channel })?.entries ?? [];
+      expect(other).toMatchObject({
+        phone: "fixture-token",
+        deviceToken: null,
+      });
+    }
+  });
+
+  const CLICK = {
+    clickedOn: "2026-10-11T09:35:00",
+    device: "Mobile",
+    browser: "Chrome",
+    platForm: "iOS",
+    mergeTagName: "PaymentUrl",
+    shortUrlKey: "abc123",
+  };
+  const ASKED = { channel: "email", includeClicks: true } as const;
+
+  it("reads clickEvents as clicks, with platForm as platform", () => {
+    const bare = { clickedOn: "2026-10-11T09:36:00" };
+    const clicked = { ...ENTRY, clicksCount: 12, clickEvents: [CLICK, bare] };
+    const [entry] = readLogPage(page([clicked]), ASKED)?.entries ?? [];
+    expect(entry?.clicksCount).toBe(12);
+    expect(entry?.clicks).toEqual([
+      {
+        clickedOn: "2026-10-11T09:35:00",
+        device: "Mobile",
+        browser: "Chrome",
+        platform: "iOS",
+        mergeTagName: "PaymentUrl",
+        shortUrlKey: "abc123",
+      },
+      {
+        clickedOn: "2026-10-11T09:36:00",
+        device: null,
+        browser: null,
+        platform: null,
+        mergeTagName: null,
+        shortUrlKey: null,
+      },
+    ]);
+    expect(Object.keys(entry?.clicks?.[0] ?? {})).toEqual([
+      ...["clickedOn", "device", "browser"],
+      ...["platform", "mergeTagName", "shortUrlKey"],
+    ]);
+  });
+
+  it("reads no clickEvents on a query that asked as an empty list", () => {
+    for (const entry of [
+      ENTRY,
+      { ...ENTRY, clickEvents: null },
+      { ...ENTRY, clickEvents: [] },
+    ]) {
+      expect(readLogPage(page([entry]), ASKED)?.entries[0]?.clicks).toEqual([]);
+    }
+    expect(
+      readLogPage(page([ENTRY]), { channel: "ivr", includeClicks: true })
+        ?.entries[0]?.clicks,
+    ).toEqual([]);
+  });
+
+  it("reads clicks as null on a query that did not ask", () => {
+    const clicked = { ...ENTRY, clickEvents: [CLICK] };
+    for (const query of [
+      undefined,
+      { channel: "email" },
+      { channel: "email", includeClicks: false },
+    ] as const) {
+      expect(
+        readLogPage(page([clicked]), query)?.entries[0]?.clicks,
+      ).toBeNull();
+    }
+  });
+
+  it("refuses click events that are not a list of records", () => {
+    for (const clickEvents of ["x", {}, 5, [null], ["x"], [CLICK, 5]]) {
+      expect(
+        readLogPage(page([{ ...ENTRY, clickEvents }]), ASKED),
+      ).toBeUndefined();
+    }
   });
 
   it("refuses a body without data.pageData", () => {
@@ -269,6 +399,33 @@ describe("readLogPage", () => {
   });
 });
 
+describe("the channels each stats call takes", () => {
+  it("lists push, and has no details or body for it", () => {
+    const id = placeholderId(1);
+    const listed: StatsQuery = { channel: "push", timeZone: "Etc/UTC" };
+    const detailed: StatsDetailsInput = {
+      channel: "ivr",
+      notificationLogId: id,
+    };
+    const sent: StatsBodyInput = { channel: "sms", notificationLogId: id };
+    const pushDetails: StatsDetailsInput = {
+      // @ts-expect-error Nudge has no details for a push log
+      channel: "push",
+      notificationLogId: id,
+    };
+    const whatsappBody: StatsBodyInput = {
+      // @ts-expect-error Nudge returns a body for e-mail and SMS only
+      channel: "whatsapp",
+      notificationLogId: id,
+    };
+    expect(
+      [listed, detailed, sent, pushDetails, whatsappBody].map(
+        (input) => input.channel,
+      ),
+    ).toEqual(["push", "ivr", "sms", "push", "whatsapp"]);
+  });
+});
+
 describe("statsDetailsRequest", () => {
   it("gets the details with the channel's name and the id in the query", () => {
     const spec = statsDetailsRequest({
@@ -290,6 +447,15 @@ describe("statsDetailsRequest", () => {
       channel: "SMS",
       notificationLogId: placeholderId(2),
     });
+  });
+
+  it("names WhatsApp and IVR as Nudge's details route spells them", () => {
+    const names = (["whatsapp", "ivr"] as const).map(
+      (channel) =>
+        statsDetailsRequest({ channel, notificationLogId: placeholderId(1) })
+          .query?.channel,
+    );
+    expect(names).toEqual(["WhatsApp", "IVR"]);
   });
 });
 
@@ -385,5 +551,48 @@ describe("readDetails", () => {
       }),
     );
     for (const body of refused) expect(readDetails(body)).toBeUndefined();
+  });
+});
+
+describe("statsBodyRequest", () => {
+  it("posts the channel as a number with the log id", () => {
+    const spec = statsBodyRequest({
+      channel: "email",
+      notificationLogId: placeholderId(1),
+    });
+    expect(spec).toEqual({
+      operation: "stats.body",
+      method: "POST",
+      path: "v1/NotificationStats/GetNotificationBody",
+      body: { channel: 0, notificationLogId: placeholderId(1) },
+    });
+    expect(Object.keys(spec.body as object)).toEqual([
+      "channel",
+      "notificationLogId",
+    ]);
+    expect(spec).not.toHaveProperty("query");
+    expect(
+      statsBodyRequest({ channel: "sms", notificationLogId: placeholderId(2) })
+        .body,
+    ).toEqual({ channel: 1, notificationLogId: placeholderId(2) });
+  });
+});
+
+describe("readBody", () => {
+  it("reads data as the content", () => {
+    expect(readBody(envelope("<p>Fixture body</p>"))).toEqual({
+      content: "<p>Fixture body</p>",
+    });
+    expect(readBody(envelope(" "))).toEqual({ content: " " });
+  });
+
+  it("reads an empty body as no content", () => {
+    expect(readBody(envelope(""))).toEqual({ content: null });
+  });
+
+  it("refuses data that is not text", () => {
+    const refused: unknown[] = [undefined, null, "x", [], {}];
+    refused.push(envelope(null), envelope(5), envelope({}), envelope(["x"]));
+    for (const body of refused) expect(readBody(body)).toBeUndefined();
   });
 });

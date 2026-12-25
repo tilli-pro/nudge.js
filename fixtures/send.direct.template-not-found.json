@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a direct SMS send by a template id the account does not have, HTTP 400 with a text and no error code",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "channel": 1, "templateId": 2, "toPhoneNumber": "+15550100001", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 400, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 400, "Error": "No active template found for TemplateId 2" } }
+}

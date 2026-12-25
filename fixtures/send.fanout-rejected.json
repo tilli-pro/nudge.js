@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to an e-mail send to an unsubscribed recipient on an account whose rule adds SMS, with a leg for the SMS that was accepted",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "channel": 0, "toEmailAddress": "recipient-1@example.com", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }, { "tagName": "PhoneNumber", "tagValue": "+15550100001" }] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 200, "ErrCode": 138, "Error": "Failed due to customer Unsubscribed.", "NotificationLogId": "00000000-0000-4000-8000-000000000001", "Results": [{ "channel": 0, "notificationLogId": "00000000-0000-4000-8000-000000000001", "errCode": 138, "errors": ["Failed due to customer Unsubscribed."] }, { "channel": 1, "notificationLogId": "00000000-0000-4000-8000-000000000002", "errCode": 0 }] } }
+}

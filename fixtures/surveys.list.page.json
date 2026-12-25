@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a survey query that names a recipient and a window, HTTP 200 with one page of submissions",
+  "request": {"method":"POST","path":"v1/Surveys","body":{"surveyName":"Fixture survey","fromTime":"2026-12-01T00:00:00.000Z","toTime":"2026-12-07T00:00:00.000Z","recipientId":"fixture-recipient","skip":0,"top":10}},
+  "response": {"status":200,"headers":{"content-type":"application/json; charset=utf-8"},"body":{"data":{"pageData":[{"recipientId":"fixture-recipient","submitTime":"2026-12-02T15:04:05.123456Z","reportForms":[{"id":"00000000-0000-4000-8000-000000000001","name":"Fixture survey","value":"Fixture answer"},{"id":"00000000-0000-4000-8000-000000000002","name":"Fixture survey","value":null}]},{"recipientId":"fixture-recipient","submitTime":"2026-12-07T18:30:00Z","reportForms":[{"id":"00000000-0000-4000-8000-000000000001","name":"Fixture survey","value":"Fixture answer 2"}]}],"totalCount":2,"errors":0},"code":200,"errCode":0,"errors":[],"hasErrors":false,"errorGuid":null}}
+}

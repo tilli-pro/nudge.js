@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a read of current preferences that has rows on the webform, print and wallet channels",
+  "request": { "method": "POST", "path": "v1/CustomerPreference/Get", "body": { "recipientId": "fixture-recipient", "customFields": [] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": [{ "preferenceType": "Fixture category", "channel": "WebForm", "isSubscribed": true, "ipAddress": null, "termsVersion": null, "modifiedBy": null, "lastModifiedOn": null, "subscribeConfEmailSentTime": null, "unsubscribeReason": null }, { "preferenceType": "Fixture category", "channel": "Print", "isSubscribed": false, "ipAddress": null, "termsVersion": null, "modifiedBy": null, "lastModifiedOn": null, "subscribeConfEmailSentTime": null, "unsubscribeReason": null }, { "preferenceType": "Fixture category", "channel": "Wallet", "isSubscribed": true, "ipAddress": null, "termsVersion": null, "modifiedBy": null, "lastModifiedOn": null, "subscribeConfEmailSentTime": null, "unsubscribeReason": null }] }
+}

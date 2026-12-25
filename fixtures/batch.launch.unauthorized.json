@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a launch with a key Nudge does not know, HTTP 401 with error code 101",
+  "request": {"method":"POST","path":"v1/Nudge/Launch","body":{"channel":0,"nudgeExternalRef":"fixture-ref"}},
+  "response": {"status":401,"headers":{"content-type":"application/json; charset=utf-8"},"body":{"code":400,"errCode":101,"errors":["API KEY not found or Invalid API KEY"],"hasErrors":true,"errorGuid":"00000000-0000-4000-8000-000000000001"}}
+}

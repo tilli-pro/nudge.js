@@ -1,6 +1,42 @@
 {
-  "origin": "derived",
-  "source": "Derived: written from the documented behaviour of the public API",
-  "request": { "method": "POST", "path": "v1/CustomerPreference/Get", "body": { "recipientId": "fixture-recipient", "customFields": [] } },
-  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": [{ "preferenceType": "Fixture category", "channel": "Email", "isSubscribed": true, "ipAddress": null, "termsVersion": null, "modifiedBy": null, "lastModifiedOn": "2026-10-11T09:00:00", "subscribeConfEmailSentTime": null, "unsubscribeReason": null }, { "preferenceType": "Fixture category", "channel": "SMS", "isSubscribed": false, "ipAddress": null, "termsVersion": null, "modifiedBy": null, "lastModifiedOn": null, "subscribeConfEmailSentTime": null, "unsubscribeReason": null }] }
+  "origin": "recorded",
+  "source": "Recorded: the answer of Nudge to this request, by pnpm record-fixtures on 2026-12-25",
+  "request": {
+    "method": "POST",
+    "path": "v1/CustomerPreference/Get",
+    "body": {
+      "recipientId": "fixture-recipient",
+      "customFields": []
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "preferenceType": "Other category 1",
+        "channel": "Email",
+        "isSubscribed": true,
+        "ipAddress": null,
+        "termsVersion": null,
+        "modifiedBy": null,
+        "lastModifiedOn": null,
+        "subscribeConfEmailSentTime": null,
+        "unsubscribeReason": null
+      },
+      {
+        "preferenceType": "Other category 1",
+        "channel": "SMS",
+        "isSubscribed": true,
+        "ipAddress": null,
+        "termsVersion": null,
+        "modifiedBy": null,
+        "lastModifiedOn": null,
+        "subscribeConfEmailSentTime": null,
+        "unsubscribeReason": null
+      }
+    ]
+  }
 }

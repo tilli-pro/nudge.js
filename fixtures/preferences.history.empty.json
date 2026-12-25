@@ -1,0 +1,19 @@
+{
+  "origin": "recorded",
+  "source": "Recorded: the answer of Nudge to this request, by pnpm record-fixtures on 2026-12-25",
+  "request": {
+    "method": "POST",
+    "path": "v1/CustomerPreference/GetHistory",
+    "body": {
+      "recipientId": "fixture-recipient-unchanged",
+      "customFields": []
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": []
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a send on e-mail and SMS by an externalRef that names no nudge on either channel, HTTP 400 with a leg for each",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref-unknown", "multiChannel": [0, 1], "toEmailAddress": "recipient-1@example.com", "toPhoneNumber": "+15550100001", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 400, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": false, "Code": 400, "NotificationLogId": null, "NudgeExternalRef": "fixture-ref-unknown", "Results": [{ "channel": 0, "errCode": 139, "errors": ["Nudge not found for the given nudgeExternalRef and channel."] }, { "channel": 1, "errCode": 139, "errors": ["Nudge not found for the given nudgeExternalRef and channel."] }] } }
+}

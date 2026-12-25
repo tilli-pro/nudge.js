@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a request for a preference link, with the link among other fields of the answer",
+  "request": { "method": "POST", "path": "v1/CustomerPreference/CreateNudgeCustomerPreferenceLink", "body": { "recipientId": "fixture-recipient", "urlExpiryInMinutes": 60, "preferences": ["Fixture category"], "customFields": [] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "data": { "customerPreferenceUrl": "https://nudge.example.com/S/fixture-tenant/fixture-key-1", "eBillUrl": "https://nudge.example.com/S/fixture-tenant/fixture-key-2", "installmentPlanUrl": null, "autoPayUrl": null, "budgetBillUrl": null }, "code": 200, "errCode": 0, "errors": [], "hasErrors": false, "errorGuid": null } }
+}

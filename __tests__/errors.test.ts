@@ -4,18 +4,35 @@ import {
   NudgeError,
   type NudgeErrorCode,
 } from "../src/errors.js";
+import { placeholderId } from "./helpers/fixtures.js";
+import type { SendLeg } from "../src/errors.js";
 
-const RETRYABLE: readonly [NudgeErrorCode, boolean][] = [
-  ["unauthorized", false],
-  ["not-found", false],
-  ["invalid", false],
-  ["rejected", false],
-  ["conflict", false],
-  ["rate-limited", true],
-  ["server", true],
-  ["network", true],
-  ["timeout", true],
+// Each code with: is it transient, and is a repeat safe when the request was
+// not replay-safe.
+const CODES: readonly [NudgeErrorCode, boolean, boolean][] = [
+  ["unauthorized", false, false],
+  ["not-found", false, false],
+  ["invalid", false, false],
+  ["rejected", false, false],
+  ["conflict", false, false],
+  ["rate-limited", true, true],
+  ["server", true, false],
+  ["network", true, false],
+  ["timeout", true, false],
 ];
+
+const ACCEPTED_LEG: SendLeg = {
+  channel: "sms",
+  accepted: true,
+  notificationLogId: placeholderId(2),
+};
+const REFUSED_LEG: SendLeg = {
+  channel: "sms",
+  accepted: false,
+  code: "invalid",
+  nudgeErrCode: 115,
+  notificationLogId: null,
+};
 
 const BRAND = Symbol.for("@tilli.dev/nudge.js:NudgeError");
 
@@ -29,12 +46,68 @@ describe("NudgeError", () => {
     expect(error.nudgeErrCode).toBeNull();
     expect(error.notificationLogId).toBeNull();
     expect(error.serverMessage).toBeNull();
+    expect(error.fanOut).toEqual([]);
   });
 
-  it.each(RETRYABLE)("marks %s retryable: %s", (code, retryable) => {
-    expect(new NudgeError({ code, operation: "send" }).retryable).toBe(
-      retryable,
-    );
+  describe.each(CODES)("%s", (code, transient, safeAnyway) => {
+    it("is retryable by default exactly when it is transient", () => {
+      const error = new NudgeError({ code, operation: "send" });
+      expect(error.transient).toBe(transient);
+      expect(error.retryable).toBe(transient);
+      const explicit = new NudgeError({
+        code,
+        operation: "send",
+        replaySafe: true,
+      });
+      expect(explicit.retryable).toBe(transient);
+    });
+
+    it("is retryable after an unsafe request only when nothing was carried out", () => {
+      const error = new NudgeError({
+        code,
+        operation: "send",
+        replaySafe: false,
+      });
+      expect(error.transient).toBe(transient);
+      expect(error.retryable).toBe(safeAnyway);
+    });
+
+    it("is never retryable once a leg was accepted", () => {
+      for (const replaySafe of [true, false]) {
+        const error = new NudgeError({
+          code,
+          operation: "send",
+          replaySafe,
+          fanOut: [REFUSED_LEG, ACCEPTED_LEG],
+        });
+        expect(error.transient).toBe(transient);
+        expect(error.retryable).toBe(false);
+      }
+    });
+
+    it("ignores a leg that was not accepted", () => {
+      for (const replaySafe of [true, false]) {
+        const error = new NudgeError({
+          code,
+          operation: "send",
+          replaySafe,
+          fanOut: [REFUSED_LEG],
+        });
+        expect(error.retryable).toBe(replaySafe ? transient : safeAnyway);
+      }
+    });
+  });
+
+  it("keeps its own copy of the legs", () => {
+    const legs: SendLeg[] = [REFUSED_LEG];
+    const error = new NudgeError({
+      code: "server",
+      operation: "send",
+      fanOut: legs,
+    });
+    legs.push(ACCEPTED_LEG);
+    expect(error.fanOut).toEqual([REFUSED_LEG]);
+    expect(error.retryable).toBe(true);
   });
 
   it("ignores a retryable passed through a cast", () => {
@@ -50,6 +123,12 @@ describe("NudgeError", () => {
       retryable: false,
     } as unknown as ConstructorParameters<typeof NudgeError>[0];
     expect(new NudgeError(other).retryable).toBe(true);
+    const transient = {
+      code: "invalid",
+      operation: "send",
+      transient: true,
+    } as unknown as ConstructorParameters<typeof NudgeError>[0];
+    expect(new NudgeError(transient).transient).toBe(false);
   });
 
   it("formats the message with and without an HTTP status", () => {
@@ -89,6 +168,8 @@ describe("NudgeError", () => {
       nudgeErrCode: 138,
       notificationLogId: "log-1",
       serverMessage: "text",
+      fanOut: [ACCEPTED_LEG],
+      replaySafe: false,
       cause: new Error("inner"),
     });
     expect(Object.keys(error).sort()).toEqual(
@@ -98,11 +179,19 @@ describe("NudgeError", () => {
         "operation",
         "status",
         "retryable",
+        "transient",
         "retryAfterSeconds",
         "nudgeErrCode",
         "notificationLogId",
+        "fanOut",
       ].sort(),
     );
+    expect(error).not.toHaveProperty("replaySafe");
+    expect(JSON.parse(JSON.stringify(error))).toMatchObject({
+      fanOut: [ACCEPTED_LEG],
+      transient: false,
+      retryable: false,
+    });
   });
 
   it("passes cause to Error only when given", () => {

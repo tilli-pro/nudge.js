@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a direct e-mail send without a sender on an account that needs one, HTTP 400 with a text and no error code",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "channel": 0, "template": { "subject": "Fixture subject", "bodyHtml": "<p>%fixtureTag%</p>" }, "toEmailAddress": "recipient-1@example.com", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 400, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 400, "Error": "SenderEmail is required." } }
+}

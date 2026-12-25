@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a direct WhatsApp send to a recipient who is unsubscribed, HTTP 200 with error code 138 and an empty log id",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "channel": 2, "templateId": 1, "toPhoneNumber": "+15550100001", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 200, "ErrCode": 138, "Error": "Failed due to customer Unsubscribed.", "NotificationLogId": "" } }
+}

@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a direct SMS send that carries its text and that Nudge accepted, with a log id and a session of 0",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "channel": 1, "template": { "bodyPlain": "Fixture text" }, "senderNumber": "+15550100002", "toPhoneNumber": "+15550100001", "mergeTags": [] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": false, "Code": 200, "NotificationLogId": "00000000-0000-4000-8000-000000000001", "OtpSessionId": 0 } }
+}

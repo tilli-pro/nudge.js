@@ -1,0 +1,26 @@
+{
+  "origin": "recorded",
+  "source": "Recorded: the answer of Nudge to this request, by pnpm record-fixtures on 2026-12-25",
+  "request": {
+    "method": "POST",
+    "path": "v1/NotificationStats/GetNotificationBody",
+    "body": {
+      "channel": 1,
+      "notificationLogId": "00000000-0000-4000-8000-000000000001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "data": "Invalid LogId",
+      "code": 200,
+      "errCode": 0,
+      "errors": [],
+      "hasErrors": false,
+      "errorGuid": null
+    }
+  }
+}

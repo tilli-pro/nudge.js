@@ -4,18 +4,28 @@ import {
   CHANNEL_QUERY_NAME,
   digitsOnly,
   type NudgeChannel,
+  type NudgeSendChannel,
   readString,
 } from "./wire.js";
 
 export interface StatsQuery {
   readonly channel: NudgeChannel;
-  /** IANA id: Nudge reads from/to and writes the times in it. */
+  /**
+   * IANA id: Nudge reads from/to and writes the times in it. Nudge takes a list of ids, not every
+   * one: UTC is "Etc/UTC", and "UTC" rejects as invalid (nudgeErrCode 136).
+   */
   readonly timeZone: string;
+  /**
+   * Asks for that one log, and goes alone: not blank, and not with
+   * recipientId, email, phone, status, nudgeId, from, to or a skip above 0.
+   */
   readonly notificationLogId?: string;
   readonly recipientId?: string;
+  /** With channel "email" only. */
   readonly email?: string;
+  /** With channel "sms", "whatsapp" or "ivr" only. */
   readonly phone?: string;
-  /** Nudge's NotificationLogStatus value. */
+  /** Nudge's numeric log status. */
   readonly status?: number;
   /**
    * "YYYY-MM-DDTHH:mm:ss" wall time in timeZone. Nudge returns logs scheduled
@@ -25,15 +35,35 @@ export interface StatsQuery {
   readonly from?: string;
   readonly to?: string;
   readonly skip?: number;
-  /** 1..100; Nudge's default is 10. */
+  /** 1 to 100, or 1 to 25 with includeClicks. Nudge's default is 10. */
   readonly top?: number;
+  /**
+   * Only logs of this nudge. Nudge answers not-found when the nudge has no
+   * log on this channel.
+   */
+  readonly nudgeId?: number;
+  /** Adds up to 10 click events per entry. Nudge returns none for "ivr". */
+  readonly includeClicks?: boolean;
+}
+
+export interface ClickEvent {
+  /** Wall time in the query's timeZone. */
+  readonly clickedOn: string | null;
+  readonly device: string | null;
+  readonly browser: string | null;
+  readonly platform: string | null;
+  readonly mergeTagName: string | null;
+  readonly shortUrlKey: string | null;
 }
 
 export interface NotificationLogEntry {
   readonly notificationLogId: string;
   readonly recipientId: string | null;
   readonly email: string | null;
+  /** null on push entries. */
   readonly phone: string | null;
+  /** Push entries only. */
+  readonly deviceToken: string | null;
   /** Wall time in the query's timeZone. */
   readonly scheduledOn: string;
   /** Wall time in the query's timeZone. */
@@ -43,6 +73,11 @@ export interface NotificationLogEntry {
   readonly failureDescription: string | null;
   readonly nudgeName: string | null;
   readonly clicksCount: number;
+  /**
+   * null unless the query set includeClicks. At most 10, the most recently
+   * recorded first; clicksCount is the total.
+   */
+  readonly clicks: readonly ClickEvent[] | null;
 }
 
 export interface NotificationLogPage {
@@ -55,9 +90,17 @@ export interface NotificationDetails {
   readonly email: string | null;
   readonly phone: string | null;
   readonly status: string;
+  /**
+   * The e-mail log of a single send has the key RecipientId, null when the send named no recipient id.
+   * Another log can hold other keys.
+   */
   readonly customFields: Readonly<Record<string, unknown>>;
   readonly paymentUrl: string | null;
-  /** Nudge sends null for archived logs; the SDK maps it to []. */
+  /**
+   * [] when the answer holds null for them. Beside the tags the send passed, the list holds tags
+   * Nudge fills in itself, the recipient's unsubscribe link among them: handle it as the message
+   * itself. Find a tag by its name.
+   */
   readonly mergeTags: readonly {
     readonly name: string;
     readonly value: string;
@@ -66,8 +109,19 @@ export interface NotificationDetails {
 }
 
 export interface StatsDetailsInput {
-  readonly channel: NudgeChannel;
+  /** Not "push": Nudge has no details for a push log. */
+  readonly channel: NudgeSendChannel;
   readonly notificationLogId: string;
+}
+
+export interface StatsBodyInput {
+  readonly channel: "email" | "sms";
+  readonly notificationLogId: string;
+}
+
+export interface NotificationBody {
+  /** null when Nudge holds the email log and no body for it. */
+  readonly content: string | null;
 }
 
 function readNumber(body: unknown, name: string): number | null {
@@ -91,6 +145,8 @@ export function statsListRequest(query: StatsQuery): NudgeRequestSpec {
   if (query.to !== undefined) body.toTime = query.to;
   if (query.skip !== undefined) body.skip = query.skip;
   if (query.top !== undefined) body.top = query.top;
+  if (query.nudgeId !== undefined) body.nudgeId = query.nudgeId;
+  if (query.includeClicks === true) body.returnClicks = true;
   return {
     operation: "stats.list",
     method: "POST",
@@ -99,7 +155,39 @@ export function statsListRequest(query: StatsQuery): NudgeRequestSpec {
   };
 }
 
-function readEntry(item: unknown): NotificationLogEntry | undefined {
+function readClick(item: unknown): ClickEvent | undefined {
+  if (!isRecord(item)) return;
+  return {
+    clickedOn: readString(item, "clickedOn"),
+    device: readString(item, "device"),
+    browser: readString(item, "browser"),
+    platform: readString(item, "platForm"),
+    mergeTagName: readString(item, "mergeTagName"),
+    shortUrlKey: readString(item, "shortUrlKey"),
+  };
+}
+
+// Nudge leaves clickEvents out when it has none to give, so no key on a
+// query that asked is an empty list.
+function readClicks(value: unknown): readonly ClickEvent[] | undefined {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) return;
+  const clicks: ClickEvent[] = [];
+  for (const item of value as unknown[]) {
+    const click = readClick(item);
+    if (click === undefined) return;
+    clicks.push(click);
+  }
+  return clicks;
+}
+
+/** What a reader of a page needs of the query that asked for it. */
+export type StatsPageQuery = Pick<StatsQuery, "channel" | "includeClicks">;
+
+function readEntry(
+  item: unknown,
+  query: StatsPageQuery | undefined,
+): NotificationLogEntry | undefined {
   if (!isRecord(item)) return;
   const guid = readString(item, "guid");
   const scheduledOn = readString(item, "scheduledOn");
@@ -115,11 +203,20 @@ function readEntry(item: unknown): NotificationLogEntry | undefined {
   ) {
     return;
   }
+  const clicks =
+    query?.includeClicks === true
+      ? readClicks(readField(item, "clickEvents"))
+      : null;
+  if (clicks === undefined) return;
+  // For a push log Nudge puts the device token in mobileNumber.
+  const push = query?.channel === "push";
+  const mobileNumber = readString(item, "mobileNumber");
   return {
     notificationLogId: guid,
     recipientId: readString(item, "recipientId"),
     email: readString(item, "toEmail"),
-    phone: readString(item, "mobileNumber"),
+    phone: push ? null : mobileNumber,
+    deviceToken: push ? mobileNumber : null,
     scheduledOn,
     sentOn: readString(item, "sentOn"),
     status,
@@ -127,17 +224,21 @@ function readEntry(item: unknown): NotificationLogEntry | undefined {
     failureDescription: readString(item, "failureDescription"),
     nudgeName: readString(item, "nudgeName"),
     clicksCount,
+    clicks,
   };
 }
 
-export function readLogPage(body: unknown): NotificationLogPage | undefined {
+export function readLogPage(
+  body: unknown,
+  query?: StatsPageQuery,
+): NotificationLogPage | undefined {
   const data = readField(body, "data");
   if (!isRecord(data)) return;
   const pageData = readField(data, "pageData");
   if (!Array.isArray(pageData)) return;
   const entries: NotificationLogEntry[] = [];
   for (const item of pageData as unknown[]) {
-    const entry = readEntry(item);
+    const entry = readEntry(item, query);
     if (entry === undefined) return;
     entries.push(entry);
   }
@@ -195,4 +296,22 @@ export function readDetails(body: unknown): NotificationDetails | undefined {
     paymentUrl: readString(data, "paymentUrl"),
     mergeTags,
   };
+}
+
+export function statsBodyRequest(input: StatsBodyInput): NudgeRequestSpec {
+  return {
+    operation: "stats.body",
+    method: "POST",
+    path: "v1/NotificationStats/GetNotificationBody",
+    body: {
+      channel: CHANNEL_CODE[input.channel],
+      notificationLogId: input.notificationLogId,
+    },
+  };
+}
+
+export function readBody(body: unknown): NotificationBody | undefined {
+  const data = readField(body, "data");
+  if (typeof data !== "string") return;
+  return { content: data === "" ? null : data };
 }

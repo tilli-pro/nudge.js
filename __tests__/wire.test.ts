@@ -5,6 +5,11 @@ import {
   channelFromCode,
   digitsOnly,
   fromWireTags,
+  isBlank,
+  type NudgeChannel,
+  type NudgeSendChannel,
+  PREFERENCE_CHANNEL,
+  type PreferenceChannel,
   readString,
   toWireTags,
 } from "../src/wire.js";
@@ -50,19 +55,49 @@ describe("fromWireTags", () => {
 });
 
 describe("channels", () => {
-  it("maps email to 0 and sms to 1, and back", () => {
-    expect(CHANNEL_CODE).toEqual({ email: 0, sms: 1 });
-    expect(channelFromCode(0)).toBe("email");
-    expect(channelFromCode(1)).toBe("sms");
+  it("maps the five channels to 0 to 4, and back", () => {
+    expect(CHANNEL_CODE).toEqual({
+      email: 0,
+      sms: 1,
+      whatsapp: 2,
+      push: 3,
+      ivr: 4,
+    });
+    for (const [name, code] of Object.entries(CHANNEL_CODE)) {
+      expect(channelFromCode(code)).toBe(name);
+    }
   });
 
-  it("names channels for the details query", () => {
-    expect(CHANNEL_QUERY_NAME).toEqual({ email: "Email", sms: "SMS" });
+  it("names the four send channels for the details query", () => {
+    expect(CHANNEL_QUERY_NAME).toEqual({
+      email: "Email",
+      sms: "SMS",
+      whatsapp: "WhatsApp",
+      ivr: "IVR",
+    });
+  });
+
+  it("lists the eight preference channels by wire number", () => {
+    expect(PREFERENCE_CHANNEL).toEqual([
+      "email",
+      "sms",
+      "whatsapp",
+      "push",
+      "ivr",
+      "webform",
+      "print",
+      "wallet",
+    ]);
+    for (const [name, code] of Object.entries(CHANNEL_CODE)) {
+      expect(PREFERENCE_CHANNEL[code]).toBe(name);
+    }
   });
 
   it("reads no channel from other codes", () => {
     for (const code of [
-      2,
+      5,
+      6,
+      7,
       -1,
       0.5,
       "0",
@@ -74,6 +109,27 @@ describe("channels", () => {
     ]) {
       expect(channelFromCode(code)).toBeUndefined();
     }
+  });
+
+  it("keeps push out of the send channels and the three extra names out of NudgeChannel", () => {
+    const send: readonly NudgeSendChannel[] = [
+      "email",
+      "sms",
+      "whatsapp",
+      "ivr",
+    ];
+    const all: readonly NudgeChannel[] = [...send, "push"];
+    const stored: readonly PreferenceChannel[] = [
+      ...all,
+      "webform",
+      "print",
+      "wallet",
+    ];
+    // @ts-expect-error push is not a send channel
+    const push: NudgeSendChannel = "push";
+    // @ts-expect-error webform is a preference channel only
+    const webform: NudgeChannel = "webform";
+    expect([...stored, push, webform]).toHaveLength(10);
   });
 });
 
@@ -93,5 +149,52 @@ describe("digitsOnly", () => {
     expect(digitsOnly("+1 (555) 010-0001")).toBe("15550100001");
     expect(digitsOnly("abc")).toBe("");
     expect(digitsOnly("")).toBe("");
+  });
+});
+
+describe("isBlank", () => {
+  it("is true for no text and for everything trim removes", () => {
+    for (const text of [
+      "",
+      " ",
+      "\t\n\v\f\r",
+      "\u00a0",
+      "\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000",
+      "\ufeff",
+    ]) {
+      expect(isBlank(text), JSON.stringify(text)).toBe(true);
+    }
+  });
+
+  it("is true for the next-line control and the four separator controls", () => {
+    for (const text of [
+      "\u0085",
+      "\u001c",
+      "\u001d",
+      "\u001e",
+      "\u001f",
+      " \u0085 ",
+      "\u001c\t\u0085\u00a0\u001f",
+    ]) {
+      expect(isBlank(text), JSON.stringify(text)).toBe(true);
+      expect(text.trim(), JSON.stringify(text)).not.toBe("");
+    }
+  });
+
+  it("is false for text that holds anything else", () => {
+    for (const text of [
+      "a",
+      " a ",
+      "\u0085a\u001c",
+      "\u001b",
+      "\u0000",
+      "\u0084",
+      "\u0086",
+      "\u200b",
+      "\u{1F600}",
+      "\ud83d",
+    ]) {
+      expect(isBlank(text), JSON.stringify(text)).toBe(false);
+    }
   });
 });

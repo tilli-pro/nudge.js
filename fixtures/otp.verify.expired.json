@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a check on a session that has run out or was already verified, HTTP 200 with the status Expired",
+  "request": { "method": "POST", "path": "v1/Otp/Verify", "body": { "otpSessionId": 12345, "code": 12345 } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": false, "Code": 200, "Status": "Expired", "Reason": "Otp Expired", "RemainingAttempts": 5 } }
+}

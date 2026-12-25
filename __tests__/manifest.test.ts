@@ -31,7 +31,26 @@ describe("package.json", () => {
     expect(manifest.type).toBe("module");
     expect(manifest.sideEffects).toBe(false);
     expect(manifest.license).toBe("MIT");
-    expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
+    // A release, or a pre-release such as 1.0.0-beta.0.
+    expect(manifest.version).toMatch(/^\d+\.\d+\.\d+(-[a-z]+\.\d+)?$/);
+  });
+
+  it("describes the 1.0 scope", () => {
+    expect(manifest.description).toBe(
+      "TypeScript client for the Nudge API: sends on email, SMS, WhatsApp and IVR, one-time codes, delivery stats, recipient preferences, batch imports and surveys",
+    );
+    expect(manifest.keywords).toEqual([
+      "nudge",
+      "tilli",
+      "email",
+      "sms",
+      "whatsapp",
+      "ivr",
+      "otp",
+      "transactional email",
+      "notifications",
+      "typescript",
+    ]);
   });
 
   it("exports one entry point, types before import", () => {
@@ -120,6 +139,25 @@ describe("the 0.1.0 sources", () => {
   it("are gone", () => {
     expect(existsSync(resolve(ROOT, "src", "config.ts"))).toBe(false);
     expect(existsSync(resolve(ROOT, "src", "types.ts"))).toBe(false);
+  });
+});
+
+describe(".changeset/README.md", () => {
+  const text = readFileSync(
+    resolve(ROOT, ".changeset", "README.md"),
+    "utf8",
+  ).replace(/\s+/g, " ");
+
+  it("states the bump rules of 1.x", () => {
+    for (const phrase of [
+      "`major` for a breaking change",
+      "`minor` for an addition",
+      "`patch` for a fix",
+      "migration note",
+    ]) {
+      expect(text, phrase).toContain(phrase);
+    }
+    expect(text).not.toContain("0.x");
   });
 });
 

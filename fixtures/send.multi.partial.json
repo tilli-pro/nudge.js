@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a send on e-mail, SMS and WhatsApp where one leg was accepted and two were not, HTTP 200",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "multiChannel": [0, 1, 2], "toEmailAddress": "recipient-1@example.com", "toPhoneNumber": "+15550100001", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": false, "Code": 200, "NotificationLogId": null, "NudgeExternalRef": "fixture-ref", "Results": [{ "channel": 0, "notificationLogId": "00000000-0000-4000-8000-000000000001", "errCode": 138, "errors": ["Failed due to customer Unsubscribed."] }, { "channel": 1, "notificationLogId": "00000000-0000-4000-8000-000000000002", "errCode": 0 }, { "channel": 2, "errCode": 139, "errors": ["Nudge not found for the given nudgeExternalRef and channel."] }] } }
+}

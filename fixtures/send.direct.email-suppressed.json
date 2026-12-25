@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a direct e-mail send to a suppressed address, HTTP 500 with the id of the log in its text",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "channel": 0, "templateId": 1, "toEmailAddress": "recipient-1@example.com", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 500, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": true, "Code": 500, "Error": "Failed to send email: 00000000-0000-4000-8000-000000000001" } }
+}

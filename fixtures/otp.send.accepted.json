@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to an OTP send by SMS that Nudge accepted, with a log id, a session id and the time the code expires",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "channel": 1, "toPhoneNumber": "+15550100001", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }], "generateOtp": true, "expirySeconds": 60, "otpLength": 6 } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": false, "Code": 200, "NotificationLogId": "00000000-0000-4000-8000-000000000001", "OtpSessionId": 12345, "ExpiresAt": "2026-12-25T10:01:00.1234567Z" } }
+}

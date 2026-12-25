@@ -1,0 +1,6 @@
+{
+  "origin": "derived",
+  "source": "Derived: the answer to a send on e-mail and SMS where neither leg was sent, legs with error code 0 and an error text",
+  "request": { "method": "POST", "path": "v2/Nudge/Send", "body": { "nudgeExternalRef": "fixture-ref", "multiChannel": [0, 1], "toEmailAddress": "recipient-1@example.com", "toPhoneNumber": "+15550100001", "mergeTags": [{ "tagName": "fixtureTag", "tagValue": "fixture value" }] } },
+  "response": { "status": 200, "headers": { "content-type": "application/json; charset=utf-8" }, "body": { "HasErrors": false, "Code": 200, "NotificationLogId": null, "NudgeExternalRef": "fixture-ref", "Results": [{ "channel": 0, "errCode": 0, "errors": ["Rate limit exceeded (1 per 60 min). Retry after 00:41:07.1234567."] }, { "channel": 1, "errCode": 0, "errors": ["Not Enough Balance"] }] } }
+}
