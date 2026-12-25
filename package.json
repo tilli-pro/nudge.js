@@ -1,6 +1,6 @@
 {
   "name": "@tilli.dev/nudge.js",
-  "version": "0.2.0",
+  "version": "1.0.0-beta.0",
   "description": "TypeScript client for the Nudge API: sends on email, SMS, WhatsApp and IVR, one-time codes, delivery stats, recipient preferences, batch imports and surveys",
   "keywords": [
     "nudge",
