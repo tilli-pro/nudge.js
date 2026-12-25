@@ -31,7 +31,8 @@ describe("package.json", () => {
     expect(manifest.type).toBe("module");
     expect(manifest.sideEffects).toBe(false);
     expect(manifest.license).toBe("MIT");
-    expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
+    // A release, or a pre-release such as 1.0.0-beta.0.
+    expect(manifest.version).toMatch(/^\d+\.\d+\.\d+(-[a-z]+\.\d+)?$/);
   });
 
   it("describes the 1.0 scope", () => {
