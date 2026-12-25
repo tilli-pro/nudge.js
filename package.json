@@ -19,6 +19,7 @@
     "./package.json": "./package.json"
   },
   "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md"],
+  "packageManager": "pnpm@10.19.0",
   "engines": {
     "node": ">=22"
   },
